@@ -88,10 +88,34 @@ button,input,textarea{font:inherit;color:inherit}button{cursor:pointer}:focus-vi
     </div>
   </div>
   <div class="parts" id="parts"></div>
+  <div class="sec" id="goodSec"><h3>Good points</h3><div class="rows" id="goodRows"></div></div>
+  <div class="sec hidden" id="costSec"><h3>Cost</h3><div id="costRows"></div></div>
   <div class="sec"><h3>Additives &amp; flags <small id="addCount"></small></h3><div class="rows" id="addRows"></div></div>
   <div class="sec"><h3>Nutrition <small>Nutri-Score points</small></h3><div id="nutRows"></div></div>
   <div class="sec"><h3>Ingredients</h3><p class="ingr" id="ingrOut"></p></div>
   <p class="disclaim">Score = 60% nutrition (estimated Nutri-Score), 30% additives, 10% organic. Any high-risk additive caps the score at 49. Additive ratings summarise published regulatory reviews and studies; they're a guide, not medical advice.</p>
+</section>
+
+<style>
+.swaps{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:20px;display:grid;gap:12px}
+.swaps h2{font-size:20px;font-weight:700}
+.seg{display:inline-flex;border:1.5px solid var(--ink);border-radius:99px;overflow:hidden;justify-self:start}
+.seg button{border:0;background:transparent;padding:8px 14px;font-weight:600;font-size:14px}
+.seg button[aria-pressed="true"]{background:var(--ink);color:var(--paper)}
+.swap{display:grid;grid-template-columns:48px 1fr auto;gap:12px;align-items:center;padding:10px;border-radius:12px;background:var(--paper);border:0;width:100%;text-align:left}
+.swap img,.swap .ph{width:48px;height:48px;border-radius:8px;object-fit:contain;background:#fff;border:1px solid var(--line)}
+.swap b{display:block;font-weight:600;line-height:1.25}
+.swap small{display:block;color:var(--muted);font-size:12px}
+.swap .sc{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;font-family:var(--display);font-weight:800;color:#fff;background:var(--rc)}
+.mini{display:inline-block;font-size:11px;font-weight:600;padding:1px 7px;border-radius:99px;margin:3px 4px 0 0;background:var(--line);color:var(--ink)}
+.mini.g{background:color-mix(in srgb,var(--great) 18%,transparent);color:var(--great)}
+.mini.p{background:color-mix(in srgb,var(--accent) 15%,transparent);color:var(--accent)}
+</style>
+<section class="swaps" id="swapPanel">
+  <h2>Better swaps</h2>
+  <div class="seg" role="group" aria-label="Sort swaps"><button type="button" id="sortHealth" aria-pressed="true">Healthiest</button><button type="button" id="sortValue" aria-pressed="false">Best value</button></div>
+  <div class="hist" id="swaps"><p class="empty">Scan a barcode to see healthier products of the same kind.</p></div>
+  <p class="disclaim">Prices come from Open Prices, where shoppers log what they paid, so many products have none yet. "Own-brand" means a supermarket's own label, usually the cheaper choice.</p>
 </section>
 
 <style>
@@ -166,6 +190,10 @@ details[open] summary{margin-bottom:14px}
         <label for="fSalt">Salt g<input id="fSalt" inputmode="decimal"></label>
         <label for="fPro">Protein g<input id="fPro" inputmode="decimal"></label>
         <label for="fFib">Fibre g<input id="fFib" inputmode="decimal"></label>
+      </div>
+      <div class="grid2">
+        <label for="fPrice">Price paid (£)<input id="fPrice" inputmode="decimal" placeholder="optional"></label>
+        <label for="fQty">Pack size (g or ml)<input id="fQty" inputmode="decimal"></label>
       </div>
       <label for="fFvl">Fruit, veg, legumes, nuts (% of recipe)<input id="fFvl" inputmode="decimal" placeholder="0"></label>
       <label class="check" for="fOrg"><input type="checkbox" id="fOrg">Certified organic</label>
@@ -390,6 +418,35 @@ function scoreProduct(f,watch){
   if(high)total=Math.min(total,49);
   return{total,nut,addScore,high,ns,flags,partial:nut==null};
 }
+function proteinLevel(f){
+  if(f.pro==null)return "";
+  if(f.kj>0){const pct=f.pro*4/(f.kj/4.184)*100;return pct>=20?"High protein":pct>=12?"Source of protein":""}
+  return f.pro>=10?"High protein":"";
+}
+function goodPoints(f,r){
+  const g=[],pl=proteinLevel(f);
+  if(pl){const pct=f.kj>0?Math.round(f.pro*4/(f.kj/4.184)*100):null;g.push([pl,`${f.pro} g protein per 100 g${pct!=null?`, ${pct}% of its calories`:""}.`])}
+  if(f.fib>=6)g.push(["High fibre",`${f.fib} g per 100 g.`]);else if(f.fib>=3)g.push(["Source of fibre",`${f.fib} g per 100 g.`]);
+  if(f.sug!=null&&f.sug<=(f.drink?2.5:5))g.push(["Low sugar",`${f.sug} g per 100 ${f.drink?"ml":"g"}.`]);
+  if(f.sat!=null&&!f.drink&&f.sat<=1.5)g.push(["Low saturated fat",`${f.sat} g per 100 g.`]);
+  if(f.salt!=null&&f.salt<=0.3)g.push(["Low salt",`${f.salt} g per 100 ${f.drink?"ml":"g"}.`]);
+  if(f.ingredients&&!r.flags.list.some(x=>typeof x.risk==="number"&&x.risk>0))g.push(["No risky additives","Nothing rated limited, moderate or high risk."]);
+  if(f.org)g.push(["Organic","Certified organic."]);
+  return g;
+}
+const gbp=v=>"£"+v.toFixed(2);
+function unitPrice(price,qty){return price>0&&qty>0?price/qty*100:null}
+function costOf(f){
+  const price=f.price||(f.offPrice&&f.offPrice.price)||null;
+  const per100=f.price?unitPrice(f.price,f.qty):(f.offPrice&&f.offPrice.per100);
+  if(!price&&!per100)return null;
+  const out=[];
+  if(price)out.push(["Pack price"+(f.price?"":" (Open Prices)"),gbp(price)+(f.qty?` for ${f.qty} ${f.drink?"ml":"g"}`:"")]);
+  if(per100){out.push([`Per 100 ${f.drink?"ml":"g"}`,gbp(per100)]);if(f.pro>0)out.push(["Protein per £1",(f.pro/per100).toFixed(1)+" g"])}
+  return out;
+}
+const OWN=/\b(tesco|sainsbury|asda|aldi|lidl|morrisons|co-?op|iceland|waitrose essential|stockwell|hearty food|just essentials|everyday essentials|smart price|milbona|crownfield|snackrite|harvest morn|cowbelle|savers|farm foods|m savers)\b/i;
+const isOwn=b=>OWN.test(b||"");
 const band=s=>s>=75?["Excellent","var(--great)"]:s>=50?["Good","var(--good)"]:s>=25?["Poor","var(--poor)"]:["Bad","var(--bad)"];
 </script>
 
@@ -412,7 +469,7 @@ function render(f,isExample){
   $("prodBrand").textContent=[f.brand,f.code].filter(Boolean).join(" · ");
   const old=document.querySelector(".prod-img");if(old)old.remove();
   if(f.img&&/^https:\/\//.test(f.img)){const im=document.createElement("img");im.className="prod-img";im.alt="";im.src=f.img;$("prodName").before(im)}
-  $("verdict").innerHTML=esc(vb)+(isExample?'<span class="tag">Example</span>':"")+(r.partial?'<span class="tag">No nutrition data</span>':"")+(f.nova?`<span class="tag" title="NOVA processing group">NOVA ${esc(f.nova)}${f.nova==4?" · ultra-processed":""}</span>`:"");
+  $("verdict").innerHTML=esc(vb)+(isExample?'<span class="tag">Example</span>':"")+(r.partial?'<span class="tag">No nutrition data</span>':"")+(proteinLevel(f)?`<span class="tag" style="background:var(--great);color:#fff">${proteinLevel(f)}</span>`:"")+(f.nova?`<span class="tag" title="NOVA processing group">NOVA ${esc(f.nova)}${f.nova==4?" · ultra-processed":""}</span>`:"");
   $("verdict").style.setProperty("--vc",vc);
 
   const g=r.ns?r.ns.grade:"–";
@@ -422,6 +479,12 @@ function render(f,isExample){
     `<div class="part"><span>Additives</span><b>${r.addScore}</b><em>${r.high?"high-risk found":"out of 100"}</em></div>`+
     `<div class="part"><span>Organic</span><b>${f.org?"Yes":"No"}</b><em>${f.org?"+10":"+0"}</em></div>`;
 
+  const goods=goodPoints(f,r);
+  $("goodSec").classList.toggle("hidden",!goods.length);
+  $("goodRows").innerHTML=goods.map(([t,d])=>`<div class="row" style="--rc:var(--great)"><span class="dot"></span><div><b>${esc(t)}</b><p>${esc(d)}</p></div><span class="lvl">Good</span></div>`).join("");
+  const c=costOf(f);
+  $("costSec").classList.toggle("hidden",!c);
+  if(c)$("costRows").innerHTML=c.map(([k,v])=>`<div class="nrow"><span>${esc(k)}</span><span></span><span style="color:var(--ink)">${esc(v)}</span></div>`).join("");
   const order=x=>x.watch?5:x.risk==="w"?5:x.risk===-1?-1:x.risk;
   const list=r.flags.list.slice().sort((a,b)=>order(b)-order(a));
   const nFlag=list.filter(x=>x.risk>0||x.watch).length;
@@ -451,15 +514,15 @@ function render(f,isExample){
 
 /* ---------- Form ---------- */
 const num=v=>{const x=parseFloat(String(v).replace(",","."));return isNaN(x)?null:x};
-function readForm(){return{name:$("fName").value.trim(),brand:$("fBrand").value.trim(),ingredients:$("fIngr").value.trim(),kj:num($("fKj").value),sug:num($("fSug").value),sat:num($("fSat").value),salt:num($("fSalt").value),pro:num($("fPro").value),fib:num($("fFib").value),fvl:num($("fFvl").value)||0,org:$("fOrg").checked,drink:$("fDrink").checked,extraCodes:readForm.extra||[],...(readForm.meta||{})}}
-function fillForm(f){$("fName").value=f.name||"";$("fBrand").value=f.brand||"";$("fIngr").value=f.ingredients||"";[["fKj","kj"],["fSug","sug"],["fSat","sat"],["fSalt","salt"],["fPro","pro"],["fFib","fib"],["fFvl","fvl"]].forEach(([id,k])=>$(id).value=f[k]??"");$("fOrg").checked=!!f.org;$("fDrink").checked=!!f.drink;readForm.extra=f.extraCodes||[];readForm.meta={code:f.code||"",nova:f.nova||null,img:f.img||""}}
+function readForm(){return{name:$("fName").value.trim(),brand:$("fBrand").value.trim(),ingredients:$("fIngr").value.trim(),kj:num($("fKj").value),sug:num($("fSug").value),sat:num($("fSat").value),salt:num($("fSalt").value),pro:num($("fPro").value),fib:num($("fFib").value),fvl:num($("fFvl").value)||0,org:$("fOrg").checked,drink:$("fDrink").checked,price:num($("fPrice").value),qty:num($("fQty").value),extraCodes:readForm.extra||[],...(readForm.meta||{})}}
+function fillForm(f){$("fName").value=f.name||"";$("fBrand").value=f.brand||"";$("fIngr").value=f.ingredients||"";[["fKj","kj"],["fSug","sug"],["fSat","sat"],["fSalt","salt"],["fPro","pro"],["fFib","fib"],["fFvl","fvl"]].forEach(([id,k])=>$(id).value=f[k]??"");$("fOrg").checked=!!f.org;$("fPrice").value=f.price??"";$("fQty").value=f.qty??"";$("fDrink").checked=!!f.drink;readForm.extra=f.extraCodes||[];readForm.meta={code:f.code||"",nova:f.nova||null,img:f.img||"",cats:f.cats||[],offPrice:f.offPrice||null}}
 function scoreAndSave(f){
   const r=render(f,false);
   history=[{id:Date.now(),ts:Date.now(),score:r.total,f},...history.filter(h=>!(h.f.name===f.name&&h.f.brand===f.brand&&h.f.ingredients===f.ingredients))].slice(0,40);
   store.set("fs.history",history);renderHistory();
   $("result").scrollIntoView({behavior:"smooth",block:"start"});
 }
-$("form").addEventListener("submit",e=>{e.preventDefault();const f=readForm();if(!f.ingredients&&f.kj==null){setStatus("Add ingredients or nutrition values first.",true);return}scoreAndSave(f)});
+$("form").addEventListener("submit",e=>{e.preventDefault();const f=readForm();if(!f.ingredients&&f.kj==null){setStatus("Add ingredients or nutrition values first.",true);return}current={f,example:false};scoreAndSave(f);findSwaps(f)});
 
 /* ---------- Watchlist ---------- */
 function renderWatch(){
@@ -475,7 +538,7 @@ function renderHistory(){
   if(!history.length){$("hist").innerHTML='<p class="empty">Products you score will appear here on this phone.</p>';return}
   $("hist").innerHTML=history.map((h,i)=>{const [,c]=band(h.score);const d=new Date(h.ts);return `<button type="button" class="hitem" data-i="${i}" style="--rc:${c}"><span class="hs">${h.score}</span><span><b>${esc(h.f.name||"Unnamed product")}</b><small>${esc(h.f.brand||"")}</small></span><time datetime="${d.toISOString()}">${d.toLocaleDateString(undefined,{day:"numeric",month:"short"})}</time></button>`}).join("");
 }
-$("hist").addEventListener("click",e=>{const b=e.target.closest(".hitem");if(!b)return;const h=history[+b.dataset.i];current={f:h.f,example:false};fillForm(h.f);render(h.f,false);$("result").scrollIntoView({behavior:"smooth"})});
+$("hist").addEventListener("click",e=>{const b=e.target.closest(".hitem");if(!b)return;const h=history[+b.dataset.i];current={f:h.f,example:false};fillForm(h.f);render(h.f,false);findSwaps(h.f);$("result").scrollIntoView({behavior:"smooth"})});
 
 /* ---------- Barcode scanning ---------- */
 function setStatus(t,err){$("status").textContent=t;$("status").classList.toggle("err",!!err)}
@@ -538,7 +601,7 @@ $("photoIn").onchange=async e=>{
 $("manualForm").addEventListener("submit",e=>{e.preventDefault();const c=$("codeIn").value.replace(/\D/g,"");if(c.length<8){setStatus("Barcodes are 8 to 14 digits.",true);return}lookup(c)});
 
 /* ---------- Open Food Facts lookup ---------- */
-const FIELDS="code,product_name,product_name_en,generic_name,brands,ingredients_text_en,ingredients_text,additives_tags,nutriments,nova_group,labels_tags,image_front_small_url,categories_tags,fruits-vegetables-nuts-estimate-from-ingredients_100g,fruits-vegetables-legumes-estimate-from-ingredients_100g";
+const FIELDS="code,product_name,product_name_en,generic_name,brands,ingredients_text_en,ingredients_text,additives_tags,nutriments,nova_group,labels_tags,image_front_small_url,categories_tags,product_quantity,fruits-vegetables-nuts-estimate-from-ingredients_100g,fruits-vegetables-legumes-estimate-from-ingredients_100g";
 const n0=v=>v==null||v===""||isNaN(+v)?null:Math.round(+v*100)/100;
 function fromOFF(p,code){
   const n=p.nutriments||{};
@@ -553,6 +616,7 @@ function fromOFF(p,code){
     fvl:Math.round(+(p["fruits-vegetables-legumes-estimate-from-ingredients_100g"]??p["fruits-vegetables-nuts-estimate-from-ingredients_100g"]??0))||0,
     org:labels.some(l=>/organic|bio\b|^en:eu-organic/.test(l)),
     drink:(p.categories_tags||[]).includes("en:beverages")&&!(p.categories_tags||[]).some(c=>/milks$|dairies|yogurts/.test(c)),
+    cats:(p.categories_tags||[]).filter(c=>c.startsWith("en:")),qty:n0(p.product_quantity),
     nova:p.nova_group||null,img:p.image_front_small_url||"",
     extraCodes:(p.additives_tags||[]).map(t=>t.replace(/^en:/,""))
   };
@@ -569,7 +633,9 @@ async function lookup(code){
       fillForm({code,name:"",brand:"",ingredients:""});$("formBox").open=true;$("fName").focus();return;
     }
     const f=fromOFF(j.product,code);
+    const up=userPrice(code);if(up){f.price=up.price}else{f.offPrice=await getPrice(code,f.qty)}
     fillForm(f);current={f,example:false};scoreAndSave(f);
+    findSwaps(f);
     const miss=[!f.ingredients&&"ingredients",f.kj==null&&"nutrition"].filter(Boolean);
     setStatus(miss.length?`Found it, but the ${miss.join(" and ")} ${miss.length>1?"are":"is"} missing. Add them under Check or type details.`:"Found it. Scan another whenever you're ready.",!!miss.length);
   }catch(e){
@@ -577,9 +643,68 @@ async function lookup(code){
   }finally{busy=false}
 }
 
+/* ---------- Prices (Open Prices) ---------- */
+const priceCache={};
+async function getPrice(code,qty){
+  if(!code)return null;
+  if(code in priceCache)return priceCache[code];
+  priceCache[code]=null;
+  try{
+    const res=await fetch(`https://prices.openfoodfacts.org/api/v1/prices?product_code=${encodeURIComponent(code)}&order_by=-date&size=10`);
+    if(!res.ok)return null;
+    const j=await res.json();const items=(j.items||[]).filter(i=>i.price>0);
+    const it=items.find(i=>i.currency==="GBP")||null;
+    if(!it)return null;
+    let per100=null;
+    if(it.price_per==="KILOGRAM")per100=it.price/10;else if(qty)per100=unitPrice(it.price,qty);
+    const shop=(it.location&&(it.location.osm_brand||it.location.osm_name))||"";
+    return priceCache[code]={price:it.price_per==="KILOGRAM"?null:it.price,per100,shop,date:it.date||""};
+  }catch(e){return null}
+}
+function userPrice(code){const h=history.find(h=>h.f.code===code&&h.f.price);return h?{price:h.f.price,per100:unitPrice(h.f.price,h.f.qty),shop:"you paid"}:null}
+
+/* ---------- Better swaps ---------- */
+let swapList=[],swapSort="health",swapToken=0;
+async function findSwaps(f){
+  const box=$("swaps"),tok=++swapToken;
+  if(!f.code||!f.cats||!f.cats.length){swapList=[];box.innerHTML='<p class="empty">Swaps need a barcode scan, so the app knows what kind of product this is.</p>';return}
+  box.innerHTML='<p class="empty">Finding healthier options…</p>';
+  const base=scoreProduct(f,watch).total;
+  const seen=new Set([f.code]);let pool=[];
+  for(const cat of f.cats.slice(-3).reverse()){
+    try{
+      const url=`https://world.openfoodfacts.org/api/v2/search?categories_tags=${encodeURIComponent(cat)}&countries_tags=en:united-kingdom&fields=${FIELDS}&page_size=50&sort_by=popularity_key`;
+      const j=await (await fetch(url)).json();
+      (j.products||[]).forEach(p=>{if(p.code&&!seen.has(p.code)){seen.add(p.code);pool.push(fromOFF(p,p.code))}});
+    }catch(e){}
+    if(tok!==swapToken)return;
+    const ok=pool.filter(p=>p.kj!=null&&p.ingredients);
+    if(ok.filter(p=>scoreProduct(p,watch).total>base).length>=5)break;
+  }
+  if(tok!==swapToken)return;
+  let cands=pool.filter(p=>p.kj!=null&&p.ingredients).map(p=>({f:p,score:scoreProduct(p,watch).total})).filter(c=>c.score>base).sort((a,b)=>b.score-a.score).slice(0,10);
+  if(!cands.length){swapList=[];box.innerHTML=`<p class="empty">${base>=75?"This is already one of the better choices in its category.":"No healthier products of this kind with full data in the database yet."}</p>`;return}
+  swapList=cands;renderSwaps();
+  await Promise.all(cands.map(async c=>{c.price=userPrice(c.f.code)||await getPrice(c.f.code,c.f.qty)}));
+  if(tok===swapToken)renderSwaps();
+}
+function renderSwaps(){
+  const list=swapList.slice();
+  if(swapSort==="value")list.sort((a,b)=>{const pa=a.price&&a.price.per100,pb=b.price&&b.price.per100;if(pa!=null&&pb!=null)return pa-pb;if(pa!=null)return -1;if(pb!=null)return 1;return (isOwn(b.f.brand)-isOwn(a.f.brand))||(b.score-a.score)});
+  $("swaps").innerHTML=list.map((c,i)=>{
+    const [,col]=band(c.score),f=c.f,pl=proteinLevel(f);
+    const img=f.img&&/^https:\/\//.test(f.img)?`<img src="${esc(f.img)}" alt="" loading="lazy">`:'<span class="ph"></span>';
+    const pr=c.price?`<span class="mini p">${c.price.per100!=null?gbp(c.price.per100)+"/100"+(f.drink?"ml":"g"):gbp(c.price.price)}${c.price.shop?" · "+esc(c.price.shop):""}</span>`:"";
+    return `<button type="button" class="swap" data-code="${esc(f.code)}" style="--rc:${col}">${img}<span><b>${esc(f.name)}</b><small>${esc(f.brand)}</small>${pr}${isOwn(f.brand)?'<span class="mini">Own-brand</span>':""}${pl?`<span class="mini g">${pl}</span>`:""}</span><span class="sc">${c.score}</span></button>`;
+  }).join("");
+}
+$("swaps").addEventListener("click",e=>{const b=e.target.closest(".swap");if(b)lookup(b.dataset.code)});
+const setSort=m=>{swapSort=m;$("sortHealth").setAttribute("aria-pressed",m==="health");$("sortValue").setAttribute("aria-pressed",m==="value");if(swapList.length)renderSwaps()};
+$("sortHealth").onclick=()=>setSort("health");$("sortValue").onclick=()=>setSort("value");
+
 /* ---------- Boot ---------- */
 renderWatch();renderHistory();
-if(history.length){current={f:history[0].f,example:false};fillForm(history[0].f);render(history[0].f,false)}else render(EXAMPLE,true);
+if(history.length){current={f:history[0].f,example:false};fillForm(history[0].f);render(history[0].f,false);findSwaps(history[0].f)}else render(EXAMPLE,true);
 </script>
 </body>
 </html>
