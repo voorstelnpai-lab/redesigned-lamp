@@ -8,6 +8,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Instrument+Sans:wght@400;500;600&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
 <style>
@@ -29,11 +30,21 @@ button,input,textarea{font:inherit;color:inherit}button{cursor:pointer}:focus-vi
 .top h1{font-size:28px;font-weight:800;letter-spacing:-.02em}
 .top h1 span{color:var(--accent)}
 .top small{color:var(--muted);font-size:13px}
+.install{border:0;border-radius:99px;padding:9px 16px;background:var(--great);color:#fff;font-weight:600;font-size:14px;display:inline-flex;align-items:center;gap:6px}
+.install svg{width:16px;height:16px}
+.howto{background:var(--card);border:1.5px solid var(--great);border-radius:14px;padding:14px 16px;font-size:14px;display:grid;gap:6px}
+.howto ol{margin:0;padding-left:20px}
+.howto button{justify-self:end;border:0;background:none;color:var(--muted);font-weight:600}
 </style>
 <header class="top">
   <h1>Label<span>/</span>Score</h1>
-  <small>per 100 g</small>
+  <button class="install hidden" id="installBtn" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Install app</button>
 </header>
+<div class="howto hidden" id="howto" role="dialog" aria-label="How to install">
+  <b>Install on Android</b>
+  <ol><li>Open this page in Chrome.</li><li>Tap the ⋮ menu (top right).</li><li>Tap <b>Install app</b> or <b>Add to Home screen</b>.</li></ol>
+  <button type="button" id="howtoClose">Close</button>
+</div>
 
 <style>
 .result{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:20px;display:grid;gap:18px}
@@ -701,6 +712,19 @@ function renderSwaps(){
 $("swaps").addEventListener("click",e=>{const b=e.target.closest(".swap");if(b)lookup(b.dataset.code)});
 const setSort=m=>{swapSort=m;$("sortHealth").setAttribute("aria-pressed",m==="health");$("sortValue").setAttribute("aria-pressed",m==="value");if(swapList.length)renderSwaps()};
 $("sortHealth").onclick=()=>setSort("health");$("sortValue").onclick=()=>setSort("value");
+
+/* ---------- Install ---------- */
+let deferredInstall=null;
+const standalone=()=>matchMedia("(display-mode: standalone)").matches||navigator.standalone;
+if(!standalone())$("installBtn").classList.remove("hidden");
+addEventListener("beforeinstallprompt",e=>{e.preventDefault();deferredInstall=e;$("installBtn").classList.remove("hidden")});
+addEventListener("appinstalled",()=>{$("installBtn").classList.add("hidden");$("howto").classList.add("hidden");deferredInstall=null});
+$("installBtn").onclick=async()=>{
+  if(deferredInstall){deferredInstall.prompt();try{await deferredInstall.userChoice}catch(e){}deferredInstall=null;return}
+  $("howto").classList.toggle("hidden");
+};
+$("howtoClose").onclick=()=>$("howto").classList.add("hidden");
+if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(()=>{});
 
 /* ---------- Boot ---------- */
 renderWatch();renderHistory();
