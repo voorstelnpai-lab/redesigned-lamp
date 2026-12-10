@@ -1,0 +1,585 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Food scanner</title>
+<meta name="theme-color" content="#14171A">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Instrument+Sans:wght@400;500;600&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+/* Plan: a printed lab label. Paper, ink, one ink-blue accent; red/amber/green reserved for health meaning. Single column, phone first. */
+:root{--paper:#F3F4EF;--card:#FFFFFF;--ink:#14171A;--muted:#5C6267;--line:#D8DBD2;--accent:#2340B8;--bad:#D23B2E;--poor:#E5862B;--good:#7DBA3C;--great:#1E9150;--info:#6B7280;--display:"Bricolage Grotesque",system-ui,sans-serif;--body:"Instrument Sans",system-ui,sans-serif;--mono:"JetBrains Mono",ui-monospace,monospace;color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--paper:#111315;--card:#1B1E21;--ink:#ECEDE8;--muted:#9AA0A5;--line:#2E3236;--accent:#8EA2FF;--info:#9CA3AF;color-scheme:dark}}
+:root[data-theme="dark"]{--paper:#111315;--card:#1B1E21;--ink:#ECEDE8;--muted:#9AA0A5;--line:#2E3236;--accent:#8EA2FF;--info:#9CA3AF;color-scheme:dark}
+*{box-sizing:border-box}html,body{margin:0}body{background:var(--paper);color:var(--ink);font:16px/1.5 var(--body);-webkit-text-size-adjust:100%}
+main{max-width:560px;margin:0 auto;padding:16px 16px 64px;display:grid;gap:20px}h1,h2,h3{font-family:var(--display);margin:0;text-wrap:balance}
+button,input,textarea{font:inherit;color:inherit}button{cursor:pointer}:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+
+<style>
+.top{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding-top:4px}
+.top h1{font-size:28px;font-weight:800;letter-spacing:-.02em}
+.top h1 span{color:var(--accent)}
+.top small{color:var(--muted);font-size:13px}
+</style>
+<header class="top">
+  <h1>Label<span>/</span>Score</h1>
+  <small>per 100 g</small>
+</header>
+
+<style>
+.result{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:20px;display:grid;gap:18px}
+.res-head{display:grid;grid-template-columns:120px 1fr;gap:18px;align-items:center}
+.dial{position:relative;width:120px;height:120px}
+.dial svg{width:100%;height:100%;transform:rotate(-90deg)}
+.dial .num{position:absolute;inset:0;display:grid;place-items:center;text-align:center;line-height:1}
+.dial .num b{font-family:var(--display);font-size:40px;font-weight:800;font-variant-numeric:tabular-nums}
+.dial .num i{display:block;font-style:normal;font-size:12px;color:var(--muted);margin-top:2px}
+.prod-name{font-size:22px;font-weight:700;line-height:1.15}
+.prod-brand{color:var(--muted);font-size:14px;margin-top:2px}
+.verdict{display:inline-flex;align-items:center;gap:8px;margin-top:10px;font-weight:600;font-size:15px}
+.verdict::before{content:"";width:12px;height:12px;border-radius:50%;background:var(--vc,var(--info))}
+.tag{display:inline-block;font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;padding:2px 8px;border-radius:99px;background:var(--line);color:var(--muted);margin-left:6px;vertical-align:middle}
+.parts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.part{border:1px solid var(--line);border-radius:12px;padding:10px}
+.part span{display:block;font-size:12px;color:var(--muted)}
+.part b{font-family:var(--display);font-size:20px;font-variant-numeric:tabular-nums}
+.part em{font-style:normal;font-size:12px;color:var(--muted)}
+.ns{display:flex;gap:3px;margin-top:4px}
+.ns i{flex:1;text-align:center;font-style:normal;font-weight:700;font-size:12px;border-radius:4px;padding:1px 0;color:#fff;opacity:.28}
+.ns i.on{opacity:1;transform:scale(1.15)}
+.sec h3{font-size:15px;font-weight:700;margin-bottom:8px;display:flex;justify-content:space-between;gap:8px}
+.sec h3 small{font-family:var(--body);font-weight:500;color:var(--muted);font-size:13px}
+.rows{display:grid;gap:6px}
+.row{display:grid;grid-template-columns:10px 1fr auto;gap:10px;align-items:start;padding:10px 12px;border-radius:12px;background:var(--paper)}
+.row .dot{width:10px;height:10px;border-radius:50%;margin-top:6px;background:var(--rc)}
+.row b{font-weight:600}
+.row code{font-family:var(--mono);font-size:12px;color:var(--muted);margin-right:6px}
+.row p{margin:2px 0 0;font-size:13px;color:var(--muted)}
+.row .lvl{font-size:12px;font-weight:600;color:var(--rc);white-space:nowrap}
+.nrow{display:grid;grid-template-columns:1fr auto auto;gap:12px;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}
+.nrow:last-child{border-bottom:0}
+.nrow span:nth-child(2){font-variant-numeric:tabular-nums;color:var(--muted)}
+.nrow span:last-child{font-weight:600;color:var(--rc)}
+.empty{color:var(--muted);font-size:14px;margin:0}
+.ingr{font-size:13px;color:var(--muted);margin:0;line-height:1.6}
+.ingr mark{background:none;color:var(--ink);font-weight:600;border-bottom:2px solid var(--rc)}
+.disclaim{font-size:12px;color:var(--muted);margin:0}
+@media (max-width:400px){.res-head{grid-template-columns:96px 1fr}.dial{width:96px;height:96px}.dial .num b{font-size:32px}}
+</style>
+<section class="result" id="result" aria-live="polite">
+  <div class="res-head">
+    <div class="dial" id="dial">
+      <svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="52" fill="none" stroke="var(--line)" stroke-width="12"/><circle id="dialArc" cx="60" cy="60" r="52" fill="none" stroke="var(--info)" stroke-width="12" stroke-linecap="round" stroke-dasharray="0 400"/></svg>
+      <div class="num"><div><b id="scoreNum">–</b><i>/100</i></div></div>
+    </div>
+    <div>
+      <div class="prod-name" id="prodName">Nothing scanned yet</div>
+      <div class="prod-brand" id="prodBrand"></div>
+      <div class="verdict" id="verdict"></div>
+    </div>
+  </div>
+  <div class="parts" id="parts"></div>
+  <div class="sec"><h3>Additives &amp; flags <small id="addCount"></small></h3><div class="rows" id="addRows"></div></div>
+  <div class="sec"><h3>Nutrition <small>Nutri-Score points</small></h3><div id="nutRows"></div></div>
+  <div class="sec"><h3>Ingredients</h3><p class="ingr" id="ingrOut"></p></div>
+  <p class="disclaim">Score = 60% nutrition (estimated Nutri-Score), 30% additives, 10% organic. Any high-risk additive caps the score at 49. Additive ratings summarise published regulatory reviews and studies; they're a guide, not medical advice.</p>
+</section>
+
+<style>
+.panel{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:20px;display:grid;gap:14px}
+.panel h2{font-size:20px;font-weight:700}
+.panel>p{margin:0;color:var(--muted);font-size:14px}
+.btns{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.btn{border:0;border-radius:14px;padding:14px;font-weight:600;background:var(--ink);color:var(--paper);display:flex;align-items:center;justify-content:center;gap:8px;min-height:52px}
+.btn.alt{background:transparent;color:var(--ink);border:1.5px solid var(--ink)}
+.btn.primary{background:var(--accent);color:#fff}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn svg{width:20px;height:20px}
+.thumbs{display:flex;gap:8px;overflow-x:auto;padding-bottom:2px}
+.thumb{position:relative;flex:0 0 76px;height:76px;border-radius:10px;overflow:hidden;border:1px solid var(--line)}
+.thumb img{width:100%;height:100%;object-fit:cover}
+.thumb button{position:absolute;top:3px;right:3px;width:24px;height:24px;border-radius:50%;border:0;background:rgba(0,0,0,.65);color:#fff;font-size:14px;line-height:1}
+.status{font-size:14px;color:var(--muted);margin:0;min-height:1.5em}
+.status.err{color:var(--bad)}
+.hidden{display:none!important}
+input[type=file]{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+</style>
+<style>
+.viewer{position:relative;border-radius:14px;overflow:hidden;background:#000;aspect-ratio:4/3}
+.viewer video{width:100%;height:100%;object-fit:cover;display:block}
+.viewer .frame{position:absolute;left:12%;right:12%;top:32%;bottom:32%;border:3px solid #fff;border-radius:12px;box-shadow:0 0 0 999px rgba(0,0,0,.35)}
+.viewer .laser{position:absolute;left:14%;right:14%;top:50%;height:2px;background:var(--bad);animation:sweep 1.6s ease-in-out infinite alternate}
+@keyframes sweep{from{transform:translateY(-40px)}to{transform:translateY(40px)}}
+.manual{display:flex;gap:8px}
+.manual input{flex:1;min-width:0;border:1.5px solid var(--line);background:var(--paper);border-radius:10px;padding:10px 12px;font-family:var(--mono);letter-spacing:.04em}
+.manual button{border:0;border-radius:10px;padding:0 16px;background:var(--ink);color:var(--paper);font-weight:600}
+.prod-img{width:56px;height:56px;border-radius:10px;object-fit:contain;background:#fff;border:1px solid var(--line);float:right;margin-left:10px}
+</style>
+<section class="panel" id="scanPanel">
+  <h2>Scan a barcode</h2>
+  <div class="viewer hidden" id="viewer"><video id="video" playsinline muted></video><div class="frame"></div><div class="laser"></div></div>
+  <div class="btns">
+    <button class="btn" id="scanBtn" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 7V4h3M21 7V4h-3M3 17v3h3M21 17v3h-3M7 8v8M10 8v8M13 8v8M17 8v8"/></svg><span id="scanLbl">Start scanning</span></button>
+    <button class="btn alt" id="photoBtn" type="button">Photo of barcode</button>
+  </div>
+  <input type="file" id="photoIn" accept="image/*" capture="environment">
+  <form class="manual" id="manualForm"><input id="codeIn" inputmode="numeric" placeholder="Or type the barcode number" aria-label="Barcode number" autocomplete="off"><button type="submit">Look up</button></form>
+  <p class="status" id="status">Product data from Open Food Facts, a free open database.</p>
+</section>
+
+<style>
+.form{display:grid;gap:12px}
+.form label{display:grid;gap:4px;font-size:13px;font-weight:600;color:var(--muted)}
+.form input,.form textarea{border:1.5px solid var(--line);background:var(--paper);border-radius:10px;padding:10px 12px;font-weight:400;color:var(--ink);width:100%;min-width:0}
+.form textarea{min-height:96px;resize:vertical}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.check{display:flex!important;grid-template-columns:none;align-items:center;gap:10px;font-weight:500!important;color:var(--ink)!important;font-size:15px!important}
+.check input{width:20px;height:20px}
+details summary{cursor:pointer;font-family:var(--display);font-weight:700;font-size:20px;list-style:none;display:flex;justify-content:space-between;align-items:center}
+details summary::after{content:"+";font-size:24px;color:var(--muted)}
+details[open] summary::after{content:"–"}
+details[open] summary{margin-bottom:14px}
+</style>
+<section class="panel">
+  <details id="formBox">
+    <summary>Check or type details</summary>
+    <form class="form" id="form">
+      <div class="grid2">
+        <label for="fName">Product<input id="fName" autocomplete="off"></label>
+        <label for="fBrand">Brand<input id="fBrand" autocomplete="off"></label>
+      </div>
+      <label for="fIngr">Ingredients (as printed)<textarea id="fIngr" placeholder="e.g. Wheat flour (calcium carbonate, iron, niacin, thiamin), sugar, palm oil, emulsifier (E471)…"></textarea></label>
+      <div class="grid3">
+        <label for="fKj">Energy kJ<input id="fKj" inputmode="decimal"></label>
+        <label for="fSug">Sugars g<input id="fSug" inputmode="decimal"></label>
+        <label for="fSat">Sat. fat g<input id="fSat" inputmode="decimal"></label>
+        <label for="fSalt">Salt g<input id="fSalt" inputmode="decimal"></label>
+        <label for="fPro">Protein g<input id="fPro" inputmode="decimal"></label>
+        <label for="fFib">Fibre g<input id="fFib" inputmode="decimal"></label>
+      </div>
+      <label for="fFvl">Fruit, veg, legumes, nuts (% of recipe)<input id="fFvl" inputmode="decimal" placeholder="0"></label>
+      <label class="check" for="fOrg"><input type="checkbox" id="fOrg">Certified organic</label>
+      <label class="check" for="fDrink"><input type="checkbox" id="fDrink">It's a drink (values per 100 ml)</label>
+      <button class="btn primary" type="submit">Score this product</button>
+    </form>
+  </details>
+</section>
+
+<style>
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:6px 6px 6px 12px;border-radius:99px;background:var(--paper);border:1px solid var(--line);font-size:14px}
+.chip button{border:0;background:var(--line);width:22px;height:22px;border-radius:50%;font-size:13px;line-height:1}
+.addw{display:flex;gap:8px}
+.addw input{flex:1;min-width:0;border:1.5px solid var(--line);background:var(--paper);border-radius:10px;padding:10px 12px}
+.addw button{border:0;border-radius:10px;padding:0 16px;background:var(--ink);color:var(--paper);font-weight:600}
+</style>
+<section class="panel">
+  <h2>My watchlist</h2>
+  <p>Ingredients you want flagged on every product, whatever their rating.</p>
+  <div class="chips" id="watchChips"></div>
+  <form class="addw" id="watchForm"><input id="watchIn" placeholder="Add an ingredient, e.g. aspartame" aria-label="Ingredient to watch"><button type="submit">Add</button></form>
+</section>
+
+<style>
+.hist{display:grid;gap:6px}
+.hitem{display:grid;grid-template-columns:44px 1fr auto;gap:12px;align-items:center;padding:10px;border-radius:12px;background:var(--paper);border:0;text-align:left;width:100%}
+.hitem .hs{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font-family:var(--display);font-weight:800;color:#fff;background:var(--rc)}
+.hitem small{display:block;color:var(--muted);font-size:12px}
+.hitem time{font-size:12px;color:var(--muted)}
+</style>
+<section class="panel">
+  <h2>History</h2>
+  <div class="hist" id="hist"><p class="empty">Products you score will appear here on this phone.</p></div>
+</section>
+
+</main>
+
+<script>
+/* ---------- Additive knowledge base ---------- */
+/* risk: 0 none, 1 limited, 2 moderate, 3 high, -1 info (fortificant) */
+const ADDS=[
+["E102","Tartrazine",2,"Azo dye. EU requires a warning label: may affect activity and attention in children."],
+["E104","Quinoline yellow",2,"Synthetic dye with the EU children's-attention warning label."],
+["E110","Sunset yellow FCF",2,"Azo dye with the EU children's-attention warning label."],
+["E122","Carmoisine",2,"Azo dye with the EU children's-attention warning label.",["azorubine"]],
+["E124","Ponceau 4R",2,"Azo dye with the EU children's-attention warning label."],
+["E129","Allura red AC",2,"Azo dye with the EU children's-attention warning label."],
+["E133","Brilliant blue FCF",1,"Synthetic dye; low acceptable daily intake."],
+["E150a","Plain caramel",0,"Simple caramel colour."],
+["E150c","Ammonia caramel",1,"Can contain 4-MEI, a by-product under review."],
+["E150d","Sulphite ammonia caramel",2,"Can contain 4-MEI, classed possibly carcinogenic (IARC 2B). Common in colas."],
+["E160a","Beta-carotene",0,"Natural orange pigment."],
+["E160b","Annatto",1,"Natural dye; occasional allergic reactions."],
+["E162","Beetroot red",0,"Natural pigment from beetroot."],
+["E170","Calcium carbonate",-1,"Chalk. Used as a carrier or added for calcium (UK flour fortification)."],
+["E171","Titanium dioxide",3,"Banned in EU food since 2022: genotoxicity could not be ruled out. Still allowed in the UK."],
+["E200","Sorbic acid",1,"Preservative; rarely irritating."],
+["E202","Potassium sorbate",1,"Preservative; generally well tolerated."],
+["E210","Benzoic acid",2,"Preservative; can form benzene with vitamin C; may trigger reactions in sensitive people."],
+["E211","Sodium benzoate",2,"Preservative; can form benzene with vitamin C; linked to hyperactivity in the Southampton study."],
+["E220","Sulphur dioxide",2,"Sulphite: can trigger asthma and intolerance. Must be declared as an allergen.",["sulfur dioxide"]],
+["E221","Sodium sulphite",2,"Sulphite: can trigger asthma and intolerance.",["sodium sulfite"]],
+["E223","Sodium metabisulphite",2,"Sulphite: can trigger asthma and intolerance.",["sodium metabisulfite"]],
+["E224","Potassium metabisulphite",2,"Sulphite: can trigger asthma and intolerance.",["potassium metabisulfite"]],
+["E249","Potassium nitrite",3,"Curing salt. Forms nitrosamines; processed meat is IARC Group 1."],
+["E250","Sodium nitrite",3,"Curing salt. Forms nitrosamines; processed meat is IARC Group 1."],
+["E251","Sodium nitrate",3,"Converted to nitrite; same nitrosamine concern as E250."],
+["E252","Potassium nitrate",3,"Converted to nitrite; same nitrosamine concern as E250.",["saltpetre"]],
+["E260","Acetic acid",0,"Vinegar acid."],
+["E270","Lactic acid",0,"Natural fermentation acid."],
+["E282","Calcium propionate",1,"Bread preservative; some reports of irritability in children."],
+["E290","Carbon dioxide",0,"Fizz."],
+["E296","Malic acid",0,"Fruit acid."],
+["E300","Ascorbic acid",0,"Vitamin C, used as antioxidant.",["vitamin c"]],
+["E301","Sodium ascorbate",0,"Form of vitamin C."],
+["E306","Tocopherols",0,"Vitamin E antioxidant.",["vitamin e"]],
+["E319","TBHQ",2,"Synthetic antioxidant; animal studies raise questions at high doses.",["tert-butylhydroquinone"]],
+["E320","BHA",3,"Synthetic antioxidant; possibly carcinogenic (IARC 2B), suspected endocrine disruptor.",["butylated hydroxyanisole"]],
+["E321","BHT",2,"Synthetic antioxidant; under review as a possible endocrine disruptor.",["butylated hydroxytoluene"]],
+["E322","Lecithins",0,"Usually from soy or sunflower.",["lecithin","soya lecithin","sunflower lecithin"]],
+["E325","Sodium lactate",0,"Salt of lactic acid."],
+["E330","Citric acid",0,"Citrus acid."],
+["E331","Sodium citrates",0,"Acidity regulator."],
+["E338","Phosphoric acid",2,"Phosphate; high phosphate intake is linked to kidney and bone concerns."],
+["E339","Sodium phosphates",2,"Added phosphate; high intakes are a cardiovascular and kidney concern."],
+["E340","Potassium phosphates",2,"Added phosphate; high intakes are a cardiovascular and kidney concern."],
+["E341","Calcium phosphates",1,"Added phosphate."],
+["E385","Calcium disodium EDTA",1,"Chelating agent; low permitted intake."],
+["E401","Sodium alginate",0,"Seaweed thickener."],
+["E406","Agar",0,"Seaweed gel."],
+["E407","Carrageenan",2,"Seaweed thickener; studies suggest gut inflammation in animals."],
+["E410","Locust bean gum",0,"Carob seed thickener.",["carob bean gum"]],
+["E412","Guar gum",0,"Plant thickener."],
+["E414","Gum arabic",0,"Acacia gum.",["acacia gum"]],
+["E415","Xanthan gum",0,"Fermentation thickener."],
+["E420","Sorbitol",1,"Polyol sweetener; laxative in larger amounts."],
+["E433","Polysorbate 80",2,"Emulsifier; disrupts gut microbiota in animal studies."],
+["E440","Pectin",0,"Fruit fibre gelling agent.",["pectins"]],
+["E450","Diphosphates",2,"Added phosphate raising agent.",["disodium diphosphate"]],
+["E451","Triphosphates",2,"Added phosphate."],
+["E452","Polyphosphates",2,"Added phosphate."],
+["E460","Cellulose",0,"Plant fibre."],
+["E466","Carboxymethyl cellulose",2,"Emulsifier; altered gut microbiota in a human trial.",["cellulose gum","sodium carboxymethyl cellulose"]],
+["E471","Mono- and diglycerides of fatty acids",2,"Emulsifier; associated with higher cardiovascular risk in the NutriNet-Santé cohort.",["mono and diglycerides of fatty acids","mono- and di-glycerides of fatty acids"]],
+["E472e","DATEM",1,"Bread emulsifier."],
+["E476","Polyglycerol polyricinoleate",1,"Chocolate emulsifier.",["pgpr"]],
+["E481","Sodium stearoyl lactylate",1,"Emulsifier."],
+["E500","Sodium carbonates",0,"Baking soda.",["sodium bicarbonate","bicarbonate of soda"]],
+["E503","Ammonium carbonates",0,"Raising agent."],
+["E509","Calcium chloride",0,"Firming agent."],
+["E551","Silicon dioxide",1,"Anti-caking agent; nanoparticle forms under review.",["silica"]],
+["E575","Glucono delta-lactone",0,"Acidifier."],
+["E621","Monosodium glutamate",1,"Flavour enhancer; safe for most, some people report sensitivity.",["msg"]],
+["E627","Disodium guanylate",1,"Flavour enhancer; avoid with gout."],
+["E631","Disodium inosinate",1,"Flavour enhancer; avoid with gout."],
+["E635","Disodium 5'-ribonucleotides",1,"Flavour enhancer; avoid with gout."],
+["E920","L-cysteine",1,"Flour treatment; often from feathers or hair."],
+["E950","Acesulfame K",1,"Artificial sweetener; long-term effects still studied.",["acesulfame potassium"]],
+["E951","Aspartame",2,"Artificial sweetener; classed possibly carcinogenic (IARC 2B, 2023). Avoid with PKU."],
+["E952","Cyclamates",2,"Artificial sweetener; banned in the US."],
+["E954","Saccharin",1,"Artificial sweetener."],
+["E955","Sucralose",2,"Artificial sweetener; a breakdown product showed genotoxicity in 2023 lab studies."],
+["E960","Steviol glycosides",0,"Sweetener from stevia.",["stevia"]],
+["E962","Aspartame-acesulfame salt",2,"Contains aspartame."],
+["E965","Maltitol",1,"Polyol sweetener; laxative in larger amounts."],
+["E967","Xylitol",1,"Polyol; laxative in larger amounts. Toxic to dogs."],
+["E1422","Acetylated distarch adipate",1,"Modified starch."],
+["E1442","Hydroxypropyl distarch phosphate",1,"Modified starch."]
+];
+/* Non E-number ingredients worth flagging */
+const WORDS=[
+["Partially hydrogenated oil",3,"Source of industrial trans fats, strongly linked to heart disease.",["partially hydrogenated"]],
+["Hydrogenated fat",2,"May contain trans fats.",["hydrogenated vegetable","hydrogenated oil","hydrogenated fat"]],
+["Glucose-fructose syrup",2,"Refined added sugar; easy to over-consume.",["glucose-fructose syrup","fructose-glucose syrup","high fructose corn syrup","glucose fructose syrup","isoglucose"]],
+["Palm oil",1,"High in saturated fat; environmental concerns.",["palm oil","palm fat","palm kernel"]],
+["Maltodextrin",1,"Highly processed starch with a high glycaemic index.",["maltodextrin"]],
+["Flavourings",1,"Unspecified flavourings; often a sign of ultra-processing.",["flavouring","flavoring","artificial flavour","artificial flavor"]],
+["Modified starch",1,"Processed starch; marker of ultra-processing.",["modified starch","modified maize starch","modified tapioca starch","modified potato starch"]],
+["Folic acid",-1,"Synthetic form of folate added for fortification. Recommended before and in early pregnancy; UK flour must include it from 2026.",["folic acid","folate"]],
+["Added iron",-1,"Fortificant (UK flour law).",["iron","ferrous","ferric"]],
+["Thiamin (B1)",-1,"Fortificant vitamin.",["thiamin","thiamine"]],
+["Niacin (B3)",-1,"Fortificant vitamin.",["niacin","nicotinamide"]],
+["Riboflavin (B2)",-1,"Fortificant vitamin.",["riboflavin"]],
+["Vitamin B12",-1,"Fortificant vitamin.",["cyanocobalamin","vitamin b12"]],
+["Vitamin D",-1,"Fortificant vitamin.",["cholecalciferol","vitamin d","ergocalciferol"]]
+];
+
+const RISK={3:["High risk","var(--bad)"],2:["Moderate","var(--poor)"],1:["Limited","var(--good)"],0:["Harmless","var(--great)"],"-1":["Fortificant","var(--info)"],w:["Watchlist","var(--accent)"]};
+const byCode={};ADDS.forEach(a=>{byCode[a[0].toUpperCase()]=a});
+
+function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+const lc=s=>String(s||"").toLowerCase();
+
+/* Find additives/flags in ingredients text (plus extra codes Claude read) */
+function findFlags(text,extraCodes,watch){
+  const t=lc(text),found=new Map(),hits=[];
+  const add=(key,obj,needle)=>{if(!found.has(key))found.set(key,obj);if(needle)hits.push(needle)};
+  (t.match(/\be\s?-?\d{3,4}[a-z]?(\([iv]+\))?/g)||[]).forEach(m=>{
+    const raw=m.replace(/[\s\-]|\(.*\)/g,"").toUpperCase();
+    const a=byCode[raw]||byCode[raw.replace(/[A-Z]$/,"")];
+    if(a)add(a[0],{code:a[0],name:a[1],risk:a[2],note:a[3]},m);
+    else add(raw,{code:raw,name:"Unlisted additive",risk:1,note:"Not in this app's list yet; look it up if it matters to you."},m);
+  });
+  ADDS.forEach(a=>{[a[1],...(a[4]||[])].forEach(n=>{const k=lc(n);if(k.length>3&&t.includes(k))add(a[0],{code:a[0],name:a[1],risk:a[2],note:a[3]},k)})});
+  (extraCodes||[]).forEach(c=>{const a=byCode[String(c).replace(/\s|-/g,"").toUpperCase()];if(a)add(a[0],{code:a[0],name:a[1],risk:a[2],note:a[3]})});
+  WORDS.forEach(w=>{for(const n of w[3]){if(t.includes(n)){add(w[0],{code:"",name:w[0],risk:w[1],note:w[2]},n);break}}});
+  /* "hydrogenated" also matches inside "partially hydrogenated" — keep only the stronger one */
+  if(found.has("Partially hydrogenated oil"))found.delete("Hydrogenated fat");
+  (watch||[]).forEach(w=>{const k=lc(w).trim();if(k&&t.includes(k)){hits.push(k);const ex=[...found.values()].find(f=>lc(f.name).includes(k)||k.includes(lc(f.name)));if(ex)ex.watch=true;else add("w:"+k,{code:"",name:w,risk:"w",note:"On your watchlist.",watch:true})}});
+  return{list:[...found.values()],hits};
+}
+
+/* ---------- Nutri-Score (2023 general foods, estimated) ---------- */
+const steps=(v,th)=>th.filter(x=>v>x).length;
+function nutriScore(n){
+  if(["kj","sug","sat","salt"].some(k=>n[k]==null||isNaN(n[k])))return null;
+  if(n.drink){
+    const sw=(n.extraCodes||[]).concat((lc(n.ingredients).match(/e\s?-?9(5[0-5]|6[0-2])/g)||[])).some(c=>/9(5[0-5]|6[0-2])/.test(String(c)))||/sweetener|aspartame|sucralose|acesulfame|stevia|saccharin/.test(lc(n.ingredients));
+    const p={
+      energy:steps(n.kj,[30,90,150,210,240,270,300,330,360,390]),
+      sugars:steps(n.sug,[.5,2,3.5,5,6,7,8,9,10,11]),
+      satfat:steps(n.sat,[1,2,3,4,5,6,7,8,9,10]),
+      salt:steps(n.salt,[.2,.4,.6,.8,1,1.2,1.4,1.6,1.8,2,2.2,2.4,2.6,2.8,3,3.2,3.4,3.6,3.8,4]),
+      sweet:sw?4:0,
+      protein:steps(n.pro||0,[1.2,1.5,1.8,2.1,2.4,2.7,3]),
+      fibre:steps(n.fib||0,[3,4.1,5.2,6.3,7.4]),
+      fvl:(n.fvl||0)>80?6:(n.fvl||0)>60?4:(n.fvl||0)>40?2:0
+    };
+    const neg=p.energy+p.sugars+p.satfat+p.salt+p.sweet,pos=p.protein+p.fibre+p.fvl,raw=neg-pos;
+    const water=/^\s*(natural mineral |spring )?water\.?\s*$/.test(lc(n.ingredients));
+    const grade=water?"A":raw<=2?"B":raw<=6?"C":raw<=9?"D":"E";
+    return{p,neg,pos,raw,grade,useProt:true,drink:true};
+  }
+  const p={
+    energy:steps(n.kj,[335,670,1005,1340,1675,2010,2345,2680,3015,3350]),
+    sugars:steps(n.sug,[3.4,6.8,10,14,17,20,24,27,31,34,37,41,44,48,51]),
+    satfat:steps(n.sat,[1,2,3,4,5,6,7,8,9,10]),
+    salt:steps(n.salt,[.2,.4,.6,.8,1,1.2,1.4,1.6,1.8,2,2.2,2.4,2.6,2.8,3,3.2,3.4,3.6,3.8,4]),
+    protein:steps(n.pro||0,[2.4,4.8,7.2,9.6,12,14,17]),
+    fibre:steps(n.fib||0,[3,4.1,5.2,6.3,7.4]),
+    fvl:(n.fvl||0)>80?5:(n.fvl||0)>60?2:(n.fvl||0)>40?1:0
+  };
+  const neg=p.energy+p.sugars+p.satfat+p.salt;
+  const useProt=neg<11||p.fvl===5;
+  const pos=p.fibre+p.fvl+(useProt?p.protein:0);
+  const raw=neg-pos;
+  const grade=raw<=0?"A":raw<=2?"B":raw<=10?"C":raw<=18?"D":"E";
+  return{p,neg,pos,raw,grade,useProt};
+}
+const nutTo100=(raw,drink)=>Math.max(0,Math.min(100,Math.round(drink?100-raw*9:100*(40-raw)/55)));
+
+function scoreProduct(f,watch){
+  const flags=findFlags(f.ingredients,f.extraCodes,watch);
+  const ns=nutriScore(f);
+  const scored=flags.list.filter(x=>typeof x.risk==="number"&&x.risk>0);
+  let addScore=100,high=false;
+  scored.forEach(x=>{if(x.risk===3)high=true;addScore-=x.risk===2?20:x.risk===1?6:0});
+  if(high)addScore=0;addScore=Math.max(0,addScore);
+  const nut=ns?(ns.grade==="A"&&ns.drink?100:nutTo100(ns.raw,ns.drink)):null;
+  let total=nut==null?Math.round(addScore*0.75+(f.org?100:0)*0.25):Math.round(nut*0.6+addScore*0.3+(f.org?10:0));
+  if(high)total=Math.min(total,49);
+  return{total,nut,addScore,high,ns,flags,partial:nut==null};
+}
+const band=s=>s>=75?["Excellent","var(--great)"]:s>=50?["Good","var(--good)"]:s>=25?["Poor","var(--poor)"]:["Bad","var(--bad)"];
+</script>
+
+<script>
+/* ---------- State ---------- */
+const $=id=>document.getElementById(id);
+const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+let watch=store.get("fs.watch",["folic acid"]);
+let history=store.get("fs.history",[]);
+
+const EXAMPLE={name:"Smoked ham slices",brand:"Example product",ingredients:"Pork (87%), water, salt, dextrose, stabilisers (E451, E450), antioxidant (sodium ascorbate), flavouring, preservative (sodium nitrite)",nova:4,kj:460,sug:1.1,sat:1.2,salt:2.1,pro:18,fib:0,fvl:0,org:false,extraCodes:[]};
+
+/* ---------- Render result ---------- */
+function render(f,isExample){
+  const r=scoreProduct(f,watch);
+  const [vb,vc]=band(r.total);
+  $("scoreNum").textContent=r.total;
+  const arc=$("dialArc");arc.setAttribute("stroke",vc);arc.setAttribute("stroke-dasharray",(2*Math.PI*52*r.total/100).toFixed(1)+" 400");
+  $("prodName").textContent=f.name||"Unnamed product";
+  $("prodBrand").textContent=[f.brand,f.code].filter(Boolean).join(" · ");
+  const old=document.querySelector(".prod-img");if(old)old.remove();
+  if(f.img&&/^https:\/\//.test(f.img)){const im=document.createElement("img");im.className="prod-img";im.alt="";im.src=f.img;$("prodName").before(im)}
+  $("verdict").innerHTML=esc(vb)+(isExample?'<span class="tag">Example</span>':"")+(r.partial?'<span class="tag">No nutrition data</span>':"")+(f.nova?`<span class="tag" title="NOVA processing group">NOVA ${esc(f.nova)}${f.nova==4?" · ultra-processed":""}</span>`:"");
+  $("verdict").style.setProperty("--vc",vc);
+
+  const g=r.ns?r.ns.grade:"–";
+  const nsCols={A:"#1E8F4E",B:"#7DBA3C",C:"#F2C230",D:"#E5862B",E:"#D23B2E"};
+  $("parts").innerHTML=
+    `<div class="part"><span>Nutrition</span><b>${r.nut==null?"–":r.nut}</b><div class="ns">${"ABCDE".split("").map(L=>`<i style="background:${nsCols[L]}" class="${L===g?"on":""}">${L}</i>`).join("")}</div></div>`+
+    `<div class="part"><span>Additives</span><b>${r.addScore}</b><em>${r.high?"high-risk found":"out of 100"}</em></div>`+
+    `<div class="part"><span>Organic</span><b>${f.org?"Yes":"No"}</b><em>${f.org?"+10":"+0"}</em></div>`;
+
+  const order=x=>x.watch?5:x.risk==="w"?5:x.risk===-1?-1:x.risk;
+  const list=r.flags.list.slice().sort((a,b)=>order(b)-order(a));
+  const nFlag=list.filter(x=>x.risk>0||x.watch).length;
+  $("addCount").textContent=list.length?`${nFlag} flagged · ${list.length} found`:"";
+  $("addRows").innerHTML=list.length?list.map(x=>{
+    const [lbl,col]=RISK[x.risk];const c=x.watch&&x.risk!=="w"?RISK.w[1]:col;
+    return `<div class="row" style="--rc:${col}"><span class="dot"></span><div><b>${x.code?`<code>${esc(x.code)}</code>`:""}${esc(x.name)}</b><p>${esc(x.note)}${x.watch&&x.risk!=="w"?" On your watchlist.":""}</p></div><span class="lvl" style="color:${c}">${x.watch?"Watchlist · ":""}${esc(lbl)}</span></div>`}).join("")
+    :'<p class="empty">No additives detected in the ingredients.</p>';
+
+  if(r.ns){
+    const p=r.ns.p;
+    const row=(name,val,unit,pts,max,good)=>{const ratio=pts/max;const col=good?(pts>0?"var(--great)":"var(--muted)"):(ratio>=.6?"var(--bad)":ratio>=.3?"var(--poor)":"var(--great)");return `<div class="nrow"><span>${name}</span><span>${val==null?"–":esc(val)+" "+unit}</span><span style="color:${col}">${good?"+":"−"}${pts}</span></div>`};
+    $("nutRows").innerHTML=
+      row("Energy",f.kj,"kJ",p.energy,10)+row("Sugars",f.sug,"g",p.sugars,r.ns.drink?10:15)+row("Saturated fat",f.sat,"g",p.satfat,10)+row("Salt",f.salt,"g",p.salt,20)+(r.ns.drink&&p.sweet?row("Sweeteners","yes","",p.sweet,4):"")+
+      row("Protein"+(r.ns.useProt?"":" (not counted)"),f.pro,"g",r.ns.useProt?p.protein:0,7,true)+row("Fibre",f.fib,"g",p.fibre,5,true)+row("Fruit/veg/legumes",f.fvl||0,"%",p.fvl,5,true)+
+      `<div class="nrow"><span><b>Nutri-Score ${r.ns.grade}</b>${r.ns.drink?" (drinks)":""}</span><span>${r.ns.raw} pts</span><span></span></div>`;
+  }else $("nutRows").innerHTML='<p class="empty">Add energy, sugars, saturated fat and salt per 100 g to get a nutrition score.</p>';
+
+  let html=esc(f.ingredients||"");
+  if(html){
+    const needles=[...new Set(r.flags.hits)].filter(Boolean).sort((a,b)=>b.length-a.length).map(n=>n.replace(/[.*+?^${}()|[\]\\]/g,"\\$&"));
+    if(needles.length){const re=new RegExp("("+needles.map(n=>esc(n)).join("|")+")","gi");html=html.replace(re,'<mark style="--rc:var(--poor)">$1</mark>')}
+    $("ingrOut").innerHTML=html;
+  }else $("ingrOut").textContent="No ingredients entered.";
+  return r;
+}
+
+/* ---------- Form ---------- */
+const num=v=>{const x=parseFloat(String(v).replace(",","."));return isNaN(x)?null:x};
+function readForm(){return{name:$("fName").value.trim(),brand:$("fBrand").value.trim(),ingredients:$("fIngr").value.trim(),kj:num($("fKj").value),sug:num($("fSug").value),sat:num($("fSat").value),salt:num($("fSalt").value),pro:num($("fPro").value),fib:num($("fFib").value),fvl:num($("fFvl").value)||0,org:$("fOrg").checked,drink:$("fDrink").checked,extraCodes:readForm.extra||[],...(readForm.meta||{})}}
+function fillForm(f){$("fName").value=f.name||"";$("fBrand").value=f.brand||"";$("fIngr").value=f.ingredients||"";[["fKj","kj"],["fSug","sug"],["fSat","sat"],["fSalt","salt"],["fPro","pro"],["fFib","fib"],["fFvl","fvl"]].forEach(([id,k])=>$(id).value=f[k]??"");$("fOrg").checked=!!f.org;$("fDrink").checked=!!f.drink;readForm.extra=f.extraCodes||[];readForm.meta={code:f.code||"",nova:f.nova||null,img:f.img||""}}
+function scoreAndSave(f){
+  const r=render(f,false);
+  history=[{id:Date.now(),ts:Date.now(),score:r.total,f},...history.filter(h=>!(h.f.name===f.name&&h.f.brand===f.brand&&h.f.ingredients===f.ingredients))].slice(0,40);
+  store.set("fs.history",history);renderHistory();
+  $("result").scrollIntoView({behavior:"smooth",block:"start"});
+}
+$("form").addEventListener("submit",e=>{e.preventDefault();const f=readForm();if(!f.ingredients&&f.kj==null){setStatus("Add ingredients or nutrition values first.",true);return}scoreAndSave(f)});
+
+/* ---------- Watchlist ---------- */
+function renderWatch(){
+  $("watchChips").innerHTML=watch.length?watch.map((w,i)=>`<span class="chip">${esc(w)}<button type="button" data-i="${i}" aria-label="Remove ${esc(w)}">✕</button></span>`).join(""):'<p class="empty">Nothing on your watchlist.</p>';
+}
+$("watchChips").addEventListener("click",e=>{const b=e.target.closest("button[data-i]");if(!b)return;watch.splice(+b.dataset.i,1);store.set("fs.watch",watch);renderWatch();rerenderCurrent()});
+$("watchForm").addEventListener("submit",e=>{e.preventDefault();const v=$("watchIn").value.trim();if(v&&!watch.some(w=>lc(w)===lc(v))){watch.push(v);store.set("fs.watch",watch);renderWatch();rerenderCurrent()}$("watchIn").value=""});
+let current={f:EXAMPLE,example:true};
+function rerenderCurrent(){render(current.f,current.example)}
+
+/* ---------- History ---------- */
+function renderHistory(){
+  if(!history.length){$("hist").innerHTML='<p class="empty">Products you score will appear here on this phone.</p>';return}
+  $("hist").innerHTML=history.map((h,i)=>{const [,c]=band(h.score);const d=new Date(h.ts);return `<button type="button" class="hitem" data-i="${i}" style="--rc:${c}"><span class="hs">${h.score}</span><span><b>${esc(h.f.name||"Unnamed product")}</b><small>${esc(h.f.brand||"")}</small></span><time datetime="${d.toISOString()}">${d.toLocaleDateString(undefined,{day:"numeric",month:"short"})}</time></button>`}).join("");
+}
+$("hist").addEventListener("click",e=>{const b=e.target.closest(".hitem");if(!b)return;const h=history[+b.dataset.i];current={f:h.f,example:false};fillForm(h.f);render(h.f,false);$("result").scrollIntoView({behavior:"smooth"})});
+
+/* ---------- Barcode scanning ---------- */
+function setStatus(t,err){$("status").textContent=t;$("status").classList.toggle("err",!!err)}
+const FORMATS=["ean_13","ean_8","upc_a","upc_e"];
+let detector=null,stream=null,scanning=false,zx=null,zxControls=null,busy=false;
+async function getDetector(){
+  if(detector)return detector;
+  if("BarcodeDetector" in window){try{const ok=await BarcodeDetector.getSupportedFormats();detector=new BarcodeDetector({formats:FORMATS.filter(f=>ok.includes(f))});return detector}catch(e){}}
+  return null;
+}
+async function loadZX(){
+  if(zx)return zx;
+  await new Promise((res,rej)=>{const s=document.createElement("script");s.src="https://cdn.jsdelivr.net/npm/@zxing/browser@0.1.4/umd/zxing-browser.min.js";s.onload=res;s.onerror=rej;document.head.appendChild(s)});
+  zx=new ZXingBrowser.BrowserMultiFormatReader();return zx;
+}
+async function startScan(){
+  if(scanning){stopScan();return}
+  const v=$("video");
+  try{
+    stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"},width:{ideal:1280},height:{ideal:720}},audio:false});
+  }catch(e){setStatus("Camera blocked. Allow camera access for this site in Chrome settings, or use Photo of barcode.",true);return}
+  v.srcObject=stream;await v.play();
+  scanning=true;$("viewer").classList.remove("hidden");$("scanLbl").textContent="Stop";setStatus("Point the camera at the barcode.");
+  const d=await getDetector();
+  if(d){
+    const tick=async()=>{
+      if(!scanning)return;
+      try{const r=await d.detect(v);if(r.length){onCode(r[0].rawValue);return}}catch(e){}
+      setTimeout(tick,180);
+    };tick();
+  }else{
+    try{
+      const reader=await loadZX();stream.getTracks().forEach(t=>t.stop());
+      zxControls=await reader.decodeFromConstraints({video:{facingMode:{ideal:"environment"}}},v,(res)=>{if(res&&scanning)onCode(res.getText())});
+    }catch(e){stopScan();setStatus("This phone's browser can't scan live. Use Photo of barcode or type the number.",true)}
+  }
+}
+function stopScan(){
+  scanning=false;$("viewer").classList.add("hidden");$("scanLbl").textContent="Start scanning";
+  if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}
+  if(zxControls){try{zxControls.stop()}catch(e){}zxControls=null}
+}
+function onCode(code){
+  stopScan();
+  if(navigator.vibrate)try{navigator.vibrate(80)}catch(e){}
+  lookup(code);
+}
+$("scanBtn").onclick=startScan;
+$("photoBtn").onclick=()=>$("photoIn").click();
+$("photoIn").onchange=async e=>{
+  const file=e.target.files[0];e.target.value="";if(!file)return;
+  setStatus("Reading the barcode…");
+  try{
+    const d=await getDetector();
+    if(d){const bmp=await createImageBitmap(file);const r=await d.detect(bmp);if(r.length){lookup(r[0].rawValue);return}}
+    else{const reader=await loadZX();const url=URL.createObjectURL(file);try{const r=await reader.decodeFromImageUrl(url);lookup(r.getText());return}finally{URL.revokeObjectURL(url)}}
+    setStatus("No barcode found in that photo. Get closer and keep it sharp.",true);
+  }catch(err){setStatus("No barcode found in that photo. Get closer and keep it sharp.",true)}
+};
+$("manualForm").addEventListener("submit",e=>{e.preventDefault();const c=$("codeIn").value.replace(/\D/g,"");if(c.length<8){setStatus("Barcodes are 8 to 14 digits.",true);return}lookup(c)});
+
+/* ---------- Open Food Facts lookup ---------- */
+const FIELDS="code,product_name,product_name_en,generic_name,brands,ingredients_text_en,ingredients_text,additives_tags,nutriments,nova_group,labels_tags,image_front_small_url,categories_tags,fruits-vegetables-nuts-estimate-from-ingredients_100g,fruits-vegetables-legumes-estimate-from-ingredients_100g";
+const n0=v=>v==null||v===""||isNaN(+v)?null:Math.round(+v*100)/100;
+function fromOFF(p,code){
+  const n=p.nutriments||{};
+  let kj=n["energy-kj_100g"]??(n.energy_unit==="kcal"?null:n.energy_100g);
+  if(kj==null&&n["energy-kcal_100g"]!=null)kj=n["energy-kcal_100g"]*4.184;
+  let salt=n.salt_100g;if(salt==null&&n.sodium_100g!=null)salt=n.sodium_100g*2.5;
+  const labels=p.labels_tags||[];
+  return{
+    code,name:p.product_name_en||p.product_name||p.generic_name||"Unnamed product",brand:(p.brands||"").split(",")[0].trim(),
+    ingredients:p.ingredients_text_en||p.ingredients_text||"",
+    kj:n0(kj),sug:n0(n.sugars_100g),sat:n0(n["saturated-fat_100g"]),salt:n0(salt),pro:n0(n.proteins_100g),fib:n0(n.fiber_100g),
+    fvl:Math.round(+(p["fruits-vegetables-legumes-estimate-from-ingredients_100g"]??p["fruits-vegetables-nuts-estimate-from-ingredients_100g"]??0))||0,
+    org:labels.some(l=>/organic|bio\b|^en:eu-organic/.test(l)),
+    drink:(p.categories_tags||[]).includes("en:beverages")&&!(p.categories_tags||[]).some(c=>/milks$|dairies|yogurts/.test(c)),
+    nova:p.nova_group||null,img:p.image_front_small_url||"",
+    extraCodes:(p.additives_tags||[]).map(t=>t.replace(/^en:/,""))
+  };
+}
+async function lookup(code){
+  if(busy)return;busy=true;
+  $("codeIn").value=code;setStatus(`Looking up ${code}…`);
+  try{
+    const res=await fetch(`https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(code)}.json?fields=${FIELDS}`);
+    if(!res.ok&&res.status!==404)throw new Error("http "+res.status);
+    const j=await res.json();
+    if(j.status!==1||!j.product){
+      setStatus(`Barcode ${code} isn't in Open Food Facts yet. Type the label details below to score it.`,true);
+      fillForm({code,name:"",brand:"",ingredients:""});$("formBox").open=true;$("fName").focus();return;
+    }
+    const f=fromOFF(j.product,code);
+    fillForm(f);current={f,example:false};scoreAndSave(f);
+    const miss=[!f.ingredients&&"ingredients",f.kj==null&&"nutrition"].filter(Boolean);
+    setStatus(miss.length?`Found it, but the ${miss.join(" and ")} ${miss.length>1?"are":"is"} missing. Add them under Check or type details.`:"Found it. Scan another whenever you're ready.",!!miss.length);
+  }catch(e){
+    setStatus(navigator.onLine===false?"You're offline. Connect to look up products.":"Couldn't reach Open Food Facts. Try again in a moment.",true);
+  }finally{busy=false}
+}
+
+/* ---------- Boot ---------- */
+renderWatch();renderHistory();
+if(history.length){current={f:history[0].f,example:false};fillForm(history[0].f);render(history[0].f,false)}else render(EXAMPLE,true);
+</script>
+</body>
+</html>
