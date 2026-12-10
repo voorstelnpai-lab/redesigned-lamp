@@ -2,199 +2,130 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Food scanner</title>
-<meta name="theme-color" content="#14171A">
+<meta name="theme-color" content="#FFFFFF">
 <meta name="mobile-web-app-capable" content="yes">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Instrument+Sans:wght@400;500;600&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
-/* Plan: a printed lab label. Paper, ink, one ink-blue accent; red/amber/green reserved for health meaning. Single column, phone first. */
-:root{--paper:#F3F4EF;--card:#FFFFFF;--ink:#14171A;--muted:#5C6267;--line:#D8DBD2;--accent:#2340B8;--bad:#D23B2E;--poor:#E5862B;--good:#7DBA3C;--great:#1E9150;--info:#6B7280;--display:"Bricolage Grotesque",system-ui,sans-serif;--body:"Instrument Sans",system-ui,sans-serif;--mono:"JetBrains Mono",ui-monospace,monospace;color-scheme:light}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--paper:#111315;--card:#1B1E21;--ink:#ECEDE8;--muted:#9AA0A5;--line:#2E3236;--accent:#8EA2FF;--info:#9CA3AF;color-scheme:dark}}
-:root[data-theme="dark"]{--paper:#111315;--card:#1B1E21;--ink:#ECEDE8;--muted:#9AA0A5;--line:#2E3236;--accent:#8EA2FF;--info:#9CA3AF;color-scheme:dark}
-*{box-sizing:border-box}html,body{margin:0}body{background:var(--paper);color:var(--ink);font:16px/1.5 var(--body);-webkit-text-size-adjust:100%}
-main{max-width:560px;margin:0 auto;padding:16px 16px 64px;display:grid;gap:20px}h1,h2,h3{font-family:var(--display);margin:0;text-wrap:balance}
-button,input,textarea{font:inherit;color:inherit}button{cursor:pointer}:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+/* Plan: Yuka-like. White screens, grey section bands, green brand, health colours only on dots and scales. Bottom tab bar, product opens as a full sheet. */
+:root{--bg:#FFFFFF;--band:#F2F3F5;--ink:#1D1F21;--muted:#7A7F85;--line:#E6E8EB;--brand:#24A148;--great:#1F8A3E;--good:#86BC2B;--poor:#F08C1F;--bad:#E4421E;--watch:#3D6BE0;--info:#9AA0A6;--font:"Figtree",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color-scheme:light}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--ink);font:16px/1.4 var(--font);overflow:hidden}
+button,input,textarea{font:inherit;color:inherit}button{cursor:pointer;background:none;border:0;padding:0}
+:focus-visible{outline:3px solid var(--brand);outline-offset:2px}
+.hidden{display:none!important}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
-<main>
 
 <style>
-.top{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding-top:4px}
-.top h1{font-size:28px;font-weight:800;letter-spacing:-.02em}
-.top h1 span{color:var(--accent)}
-.top small{color:var(--muted);font-size:13px}
-.install{border:0;border-radius:99px;padding:9px 16px;background:var(--great);color:#fff;font-weight:600;font-size:14px;display:inline-flex;align-items:center;gap:6px}
-.install svg{width:16px;height:16px}
-.howto{background:var(--card);border:1.5px solid var(--great);border-radius:14px;padding:14px 16px;font-size:14px;display:grid;gap:6px}
-.howto ol{margin:0;padding-left:20px}
-.howto button{justify-self:end;border:0;background:none;color:var(--muted);font-weight:600}
+.app{position:fixed;inset:0;display:grid;grid-template-rows:1fr auto}
+.view{overflow-y:auto;-webkit-overflow-scrolling:touch;padding-top:env(safe-area-inset-top)}
+.hd{display:flex;align-items:center;justify-content:space-between;padding:16px 18px 10px}
+.hd h1{margin:0;font-size:26px;font-weight:800;letter-spacing:-.01em}
+.pill{display:inline-flex;align-items:center;gap:6px;padding:8px 14px;border-radius:99px;background:var(--brand);color:#fff;font-weight:700;font-size:14px}
+.pill svg{width:16px;height:16px}
+.empty{color:var(--muted);text-align:center;padding:48px 32px;font-size:15px}
+.empty svg{width:72px;height:72px;color:var(--line);display:block;margin:0 auto 12px}
 </style>
-<header class="top">
-  <h1>Label<span>/</span>Score</h1>
-  <button class="install hidden" id="installBtn" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Install app</button>
-</header>
-<div class="howto hidden" id="howto" role="dialog" aria-label="How to install">
-  <b>Install on Android</b>
-  <ol><li>Open this page in Chrome.</li><li>Tap the ⋮ menu (top right).</li><li>Tap <b>Install app</b> or <b>Add to Home screen</b>.</li></ol>
-  <button type="button" id="howtoClose">Close</button>
-</div>
+<div class="app">
 
-<style>
-.result{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:20px;display:grid;gap:18px}
-.res-head{display:grid;grid-template-columns:120px 1fr;gap:18px;align-items:center}
-.dial{position:relative;width:120px;height:120px}
-.dial svg{width:100%;height:100%;transform:rotate(-90deg)}
-.dial .num{position:absolute;inset:0;display:grid;place-items:center;text-align:center;line-height:1}
-.dial .num b{font-family:var(--display);font-size:40px;font-weight:800;font-variant-numeric:tabular-nums}
-.dial .num i{display:block;font-style:normal;font-size:12px;color:var(--muted);margin-top:2px}
-.prod-name{font-size:22px;font-weight:700;line-height:1.15}
-.prod-brand{color:var(--muted);font-size:14px;margin-top:2px}
-.verdict{display:inline-flex;align-items:center;gap:8px;margin-top:10px;font-weight:600;font-size:15px}
-.verdict::before{content:"";width:12px;height:12px;border-radius:50%;background:var(--vc,var(--info))}
-.tag{display:inline-block;font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;padding:2px 8px;border-radius:99px;background:var(--line);color:var(--muted);margin-left:6px;vertical-align:middle}
-.parts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
-.part{border:1px solid var(--line);border-radius:12px;padding:10px}
-.part span{display:block;font-size:12px;color:var(--muted)}
-.part b{font-family:var(--display);font-size:20px;font-variant-numeric:tabular-nums}
-.part em{font-style:normal;font-size:12px;color:var(--muted)}
-.ns{display:flex;gap:3px;margin-top:4px}
-.ns i{flex:1;text-align:center;font-style:normal;font-weight:700;font-size:12px;border-radius:4px;padding:1px 0;color:#fff;opacity:.28}
-.ns i.on{opacity:1;transform:scale(1.15)}
-.sec h3{font-size:15px;font-weight:700;margin-bottom:8px;display:flex;justify-content:space-between;gap:8px}
-.sec h3 small{font-family:var(--body);font-weight:500;color:var(--muted);font-size:13px}
-.rows{display:grid;gap:6px}
-.row{display:grid;grid-template-columns:10px 1fr auto;gap:10px;align-items:start;padding:10px 12px;border-radius:12px;background:var(--paper)}
-.row .dot{width:10px;height:10px;border-radius:50%;margin-top:6px;background:var(--rc)}
-.row b{font-weight:600}
-.row code{font-family:var(--mono);font-size:12px;color:var(--muted);margin-right:6px}
-.row p{margin:2px 0 0;font-size:13px;color:var(--muted)}
-.row .lvl{font-size:12px;font-weight:600;color:var(--rc);white-space:nowrap}
-.nrow{display:grid;grid-template-columns:1fr auto auto;gap:12px;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}
-.nrow:last-child{border-bottom:0}
-.nrow span:nth-child(2){font-variant-numeric:tabular-nums;color:var(--muted)}
-.nrow span:last-child{font-weight:600;color:var(--rc)}
-.empty{color:var(--muted);font-size:14px;margin:0}
-.ingr{font-size:13px;color:var(--muted);margin:0;line-height:1.6}
-.ingr mark{background:none;color:var(--ink);font-weight:600;border-bottom:2px solid var(--rc)}
-.disclaim{font-size:12px;color:var(--muted);margin:0}
-@media (max-width:400px){.res-head{grid-template-columns:96px 1fr}.dial{width:96px;height:96px}.dial .num b{font-size:32px}}
-</style>
-<section class="result" id="result" aria-live="polite">
-  <div class="res-head">
-    <div class="dial" id="dial">
-      <svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="52" fill="none" stroke="var(--line)" stroke-width="12"/><circle id="dialArc" cx="60" cy="60" r="52" fill="none" stroke="var(--info)" stroke-width="12" stroke-linecap="round" stroke-dasharray="0 400"/></svg>
-      <div class="num"><div><b id="scoreNum">–</b><i>/100</i></div></div>
-    </div>
-    <div>
-      <div class="prod-name" id="prodName">Nothing scanned yet</div>
-      <div class="prod-brand" id="prodBrand"></div>
-      <div class="verdict" id="verdict"></div>
-    </div>
+<!-- HISTORY -->
+<section class="view" id="vHistory">
+  <div class="hd"><h1>History</h1><button class="pill hidden" id="installTop" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Install</button></div>
+  <style>
+  .hrow{display:grid;grid-template-columns:64px 1fr auto;gap:14px;align-items:center;padding:12px 18px;border-bottom:1px solid var(--line);width:100%;text-align:left}
+  .thumb{width:64px;height:64px;border-radius:10px;object-fit:contain;background:#fff;border:1px solid var(--line);display:block}
+  .noimg{width:64px;height:64px;border-radius:10px;background:var(--band);color:var(--info);display:grid;place-items:center}
+  .noimg svg{width:40%;height:40%}
+  .hrow b{display:block;font-weight:700;font-size:16px;line-height:1.2;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+  .hrow small{display:block;color:var(--muted);font-size:14px;margin:2px 0 4px}
+  .sline{display:flex;align-items:center;gap:6px;font-size:14px;color:var(--muted)}
+  .sline i{width:12px;height:12px;border-radius:50%;background:var(--c)}
+  .sline strong{color:var(--ink);font-weight:700}
+  .hrow time{font-size:12px;color:var(--muted);align-self:start;margin-top:4px}
+  </style>
+  <div id="hist"></div>
+</section>
+
+<!-- SCAN -->
+<section class="view hidden" id="vScan" style="background:#000;color:#fff">
+  <style>
+  .cam{position:relative;height:62vh;min-height:320px;background:#000;overflow:hidden}
+  .cam video{width:100%;height:100%;object-fit:cover}
+  .cam .frame{position:absolute;left:10%;right:10%;top:34%;height:30%;border-radius:18px;box-shadow:0 0 0 9999px rgba(0,0,0,.45)}
+  .cam .frame::before,.cam .frame::after{content:"";position:absolute;inset:-3px;border:4px solid #fff;border-radius:20px;clip-path:polygon(0 0,22% 0,22% 4px,4px 4px,4px 30%,0 30%,0 70%,4px 70%,4px calc(100% - 4px),22% calc(100% - 4px),22% 100%,0 100%,0 0,100% 0,100% 30%,calc(100% - 4px) 30%,calc(100% - 4px) 4px,78% 4px,78% 0,100% 0,100% 100%,78% 100%,78% calc(100% - 4px),calc(100% - 4px) calc(100% - 4px),calc(100% - 4px) 70%,100% 70%)}
+  .cam .frame::after{display:none}
+  .cam .hint{position:absolute;left:0;right:0;top:calc(env(safe-area-inset-top) + 18px);text-align:center;font-weight:600;font-size:16px;text-shadow:0 1px 6px rgba(0,0,0,.6)}
+  .cam .start{position:absolute;inset:0;display:grid;place-items:center}
+  .cam .start button{background:var(--brand);color:#fff;font-weight:700;padding:14px 26px;border-radius:99px;font-size:16px}
+  .scanctl{padding:18px;display:grid;gap:12px;background:#111}
+  .scanctl .row2{display:flex;gap:10px}
+  .scanctl input{flex:1;min-width:0;background:#222;border:1px solid #333;border-radius:12px;padding:12px 14px;color:#fff;letter-spacing:.05em}
+  .scanctl button.go{background:#fff;color:#111;border-radius:12px;padding:0 18px;font-weight:700}
+  .scanctl button.ph{border:1px solid #444;border-radius:12px;padding:12px;font-weight:600;color:#fff}
+  .status{font-size:14px;color:#bbb;margin:0;text-align:center;min-height:1.4em}
+  .status.err{color:#FF9A7A}
+  input[type=file]{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+  </style>
+  <div class="cam"><video id="video" playsinline muted></video><div class="frame"></div><div class="hint">Point at a barcode</div><div class="start hidden" id="camStart"><button type="button" id="camStartBtn">Turn on camera</button></div></div>
+  <div class="scanctl">
+    <p class="status" id="status">Product data from Open Food Facts</p>
+    <form class="row2" id="manualForm"><input id="codeIn" inputmode="numeric" placeholder="Type a barcode" aria-label="Barcode number" autocomplete="off"><button class="go" type="submit">Search</button></form>
+    <button class="ph" id="photoBtn" type="button">Scan from a photo</button>
+    <input type="file" id="photoIn" accept="image/*">
   </div>
-  <div class="parts" id="parts"></div>
-  <div class="sec" id="goodSec"><h3>Good points</h3><div class="rows" id="goodRows"></div></div>
-  <div class="sec hidden" id="costSec"><h3>Cost</h3><div id="costRows"></div></div>
-  <div class="sec"><h3>Additives &amp; flags <small id="addCount"></small></h3><div class="rows" id="addRows"></div></div>
-  <div class="sec"><h3>Nutrition <small>Nutri-Score points</small></h3><div id="nutRows"></div></div>
-  <div class="sec"><h3>Ingredients</h3><p class="ingr" id="ingrOut"></p></div>
-  <p class="disclaim">Score = 60% nutrition (estimated Nutri-Score), 30% additives, 10% organic. Any high-risk additive caps the score at 49. Additive ratings summarise published regulatory reviews and studies; they're a guide, not medical advice.</p>
 </section>
 
-<style>
-.swaps{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:20px;display:grid;gap:12px}
-.swaps h2{font-size:20px;font-weight:700}
-.seg{display:inline-flex;border:1.5px solid var(--ink);border-radius:99px;overflow:hidden;justify-self:start}
-.seg button{border:0;background:transparent;padding:8px 14px;font-weight:600;font-size:14px}
-.seg button[aria-pressed="true"]{background:var(--ink);color:var(--paper)}
-.swap{display:grid;grid-template-columns:48px 1fr auto;gap:12px;align-items:center;padding:10px;border-radius:12px;background:var(--paper);border:0;width:100%;text-align:left}
-.swap img,.swap .ph{width:48px;height:48px;border-radius:8px;object-fit:contain;background:#fff;border:1px solid var(--line)}
-.swap b{display:block;font-weight:600;line-height:1.25}
-.swap small{display:block;color:var(--muted);font-size:12px}
-.swap .sc{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;font-family:var(--display);font-weight:800;color:#fff;background:var(--rc)}
-.mini{display:inline-block;font-size:11px;font-weight:600;padding:1px 7px;border-radius:99px;margin:3px 4px 0 0;background:var(--line);color:var(--ink)}
-.mini.g{background:color-mix(in srgb,var(--great) 18%,transparent);color:var(--great)}
-.mini.p{background:color-mix(in srgb,var(--accent) 15%,transparent);color:var(--accent)}
-</style>
-<section class="swaps" id="swapPanel">
-  <h2>Better swaps</h2>
-  <div class="seg" role="group" aria-label="Sort swaps"><button type="button" id="sortHealth" aria-pressed="true">Healthiest</button><button type="button" id="sortValue" aria-pressed="false">Best value</button></div>
-  <div class="hist" id="swaps"><p class="empty">Scan a barcode to see healthier products of the same kind.</p></div>
-  <p class="disclaim">Prices come from Open Prices, where shoppers log what they paid, so many products have none yet. "Own-brand" means a supermarket's own label, usually the cheaper choice.</p>
-</section>
-
-<style>
-.panel{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:20px;display:grid;gap:14px}
-.panel h2{font-size:20px;font-weight:700}
-.panel>p{margin:0;color:var(--muted);font-size:14px}
-.btns{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.btn{border:0;border-radius:14px;padding:14px;font-weight:600;background:var(--ink);color:var(--paper);display:flex;align-items:center;justify-content:center;gap:8px;min-height:52px}
-.btn.alt{background:transparent;color:var(--ink);border:1.5px solid var(--ink)}
-.btn.primary{background:var(--accent);color:#fff}
-.btn:disabled{opacity:.45;cursor:not-allowed}
-.btn svg{width:20px;height:20px}
-.thumbs{display:flex;gap:8px;overflow-x:auto;padding-bottom:2px}
-.thumb{position:relative;flex:0 0 76px;height:76px;border-radius:10px;overflow:hidden;border:1px solid var(--line)}
-.thumb img{width:100%;height:100%;object-fit:cover}
-.thumb button{position:absolute;top:3px;right:3px;width:24px;height:24px;border-radius:50%;border:0;background:rgba(0,0,0,.65);color:#fff;font-size:14px;line-height:1}
-.status{font-size:14px;color:var(--muted);margin:0;min-height:1.5em}
-.status.err{color:var(--bad)}
-.hidden{display:none!important}
-input[type=file]{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
-</style>
-<style>
-.viewer{position:relative;border-radius:14px;overflow:hidden;background:#000;aspect-ratio:4/3}
-.viewer video{width:100%;height:100%;object-fit:cover;display:block}
-.viewer .frame{position:absolute;left:12%;right:12%;top:32%;bottom:32%;border:3px solid #fff;border-radius:12px;box-shadow:0 0 0 999px rgba(0,0,0,.35)}
-.viewer .laser{position:absolute;left:14%;right:14%;top:50%;height:2px;background:var(--bad);animation:sweep 1.6s ease-in-out infinite alternate}
-@keyframes sweep{from{transform:translateY(-40px)}to{transform:translateY(40px)}}
-.manual{display:flex;gap:8px}
-.manual input{flex:1;min-width:0;border:1.5px solid var(--line);background:var(--paper);border-radius:10px;padding:10px 12px;font-family:var(--mono);letter-spacing:.04em}
-.manual button{border:0;border-radius:10px;padding:0 16px;background:var(--ink);color:var(--paper);font-weight:600}
-.prod-img{width:56px;height:56px;border-radius:10px;object-fit:contain;background:#fff;border:1px solid var(--line);float:right;margin-left:10px}
-</style>
-<section class="panel" id="scanPanel">
-  <h2>Scan a barcode</h2>
-  <div class="viewer hidden" id="viewer"><video id="video" playsinline muted></video><div class="frame"></div><div class="laser"></div></div>
-  <div class="btns">
-    <button class="btn" id="scanBtn" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 7V4h3M21 7V4h-3M3 17v3h3M21 17v3h-3M7 8v8M10 8v8M13 8v8M17 8v8"/></svg><span id="scanLbl">Start scanning</span></button>
-    <button class="btn alt" id="photoBtn" type="button">Photo of barcode</button>
+<!-- PROFILE -->
+<section class="view hidden" id="vProfile" style="background:var(--band)">
+  <div class="hd"><h1>Profile</h1></div>
+  <style>
+  .card{background:#fff;margin:0 0 12px;padding:18px;display:grid;gap:12px}
+  .card h2{margin:0;font-size:18px;font-weight:800}
+  .card p{margin:0;color:var(--muted);font-size:14px}
+  .chips{display:flex;flex-wrap:wrap;gap:8px}
+  .chip{display:inline-flex;align-items:center;gap:6px;padding:6px 6px 6px 12px;border-radius:99px;background:var(--band);font-size:14px;font-weight:600}
+  .chip button{background:#fff;width:22px;height:22px;border-radius:50%;font-size:12px}
+  .inl{display:flex;gap:8px}
+  .inl input{flex:1;min-width:0}
+  .f input,.f textarea,.inl input{border:1px solid var(--line);background:var(--band);border-radius:10px;padding:11px 12px;width:100%;min-width:0}
+  .f{display:grid;gap:10px}
+  .f label{display:grid;gap:4px;font-size:13px;font-weight:600;color:var(--muted)}
+  .f textarea{min-height:90px;resize:vertical}
+  .g2{display:grid;grid-template-columns:1fr 1fr;gap:10px}.g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+  .chk{display:flex!important;align-items:center;gap:10px;color:var(--ink)!important;font-size:15px!important;font-weight:500!important}
+  .chk input{width:20px;height:20px}
+  .btn{background:var(--brand);color:#fff;border-radius:12px;padding:14px;font-weight:700;text-align:center;text-decoration:none;display:block}
+  .btn.sec{background:var(--band);color:var(--ink)}
+  .inl button{background:var(--ink);color:#fff;border-radius:10px;padding:0 16px;font-weight:700}
+  .howto ol{margin:0;padding-left:20px;font-size:14px}
+  </style>
+  <div class="card">
+    <h2>Get the app</h2>
+    <a class="btn" id="apkLink" href="https://github.com/voorstelnpai-lab/redesigned-lamp/releases/latest/download/food-scanner.apk">Download Android app (.apk)</a>
+    <button class="btn sec" id="installBtn" type="button">Install from Chrome instead</button>
+    <div class="howto hidden" id="howto"><ol><li>Open this page in Chrome.</li><li>Tap ⋮ (top right).</li><li>Tap <b>Install app</b> or <b>Add to Home screen</b>.</li></ol></div>
   </div>
-  <input type="file" id="photoIn" accept="image/*" capture="environment">
-  <form class="manual" id="manualForm"><input id="codeIn" inputmode="numeric" placeholder="Or type the barcode number" aria-label="Barcode number" autocomplete="off"><button type="submit">Look up</button></form>
-  <p class="status" id="status">Product data from Open Food Facts, a free open database.</p>
-</section>
-
-<style>
-.form{display:grid;gap:12px}
-.form label{display:grid;gap:4px;font-size:13px;font-weight:600;color:var(--muted)}
-.form input,.form textarea{border:1.5px solid var(--line);background:var(--paper);border-radius:10px;padding:10px 12px;font-weight:400;color:var(--ink);width:100%;min-width:0}
-.form textarea{min-height:96px;resize:vertical}
-.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
-.check{display:flex!important;grid-template-columns:none;align-items:center;gap:10px;font-weight:500!important;color:var(--ink)!important;font-size:15px!important}
-.check input{width:20px;height:20px}
-details summary{cursor:pointer;font-family:var(--display);font-weight:700;font-size:20px;list-style:none;display:flex;justify-content:space-between;align-items:center}
-details summary::after{content:"+";font-size:24px;color:var(--muted)}
-details[open] summary::after{content:"–"}
-details[open] summary{margin-bottom:14px}
-</style>
-<section class="panel">
-  <details id="formBox">
-    <summary>Check or type details</summary>
-    <form class="form" id="form">
-      <div class="grid2">
-        <label for="fName">Product<input id="fName" autocomplete="off"></label>
-        <label for="fBrand">Brand<input id="fBrand" autocomplete="off"></label>
-      </div>
-      <label for="fIngr">Ingredients (as printed)<textarea id="fIngr" placeholder="e.g. Wheat flour (calcium carbonate, iron, niacin, thiamin), sugar, palm oil, emulsifier (E471)…"></textarea></label>
-      <div class="grid3">
+  <div class="card">
+    <h2>My watchlist</h2>
+    <p>Always flag these ingredients, whatever their rating.</p>
+    <div class="chips" id="watchChips"></div>
+    <form class="inl" id="watchForm"><input id="watchIn" placeholder="e.g. aspartame" aria-label="Ingredient to watch"><button type="submit">Add</button></form>
+  </div>
+  <div class="card" id="formCard">
+    <h2 id="formTitle">Add or edit a product</h2>
+    <p>For products that aren't in the database, or to fix missing values. Values per 100 g (or 100 ml).</p>
+    <form class="f" id="form">
+      <div class="g2"><label for="fName">Product<input id="fName" autocomplete="off"></label><label for="fBrand">Brand<input id="fBrand" autocomplete="off"></label></div>
+      <label for="fIngr">Ingredients<textarea id="fIngr" placeholder="As printed on the pack"></textarea></label>
+      <div class="g3">
         <label for="fKj">Energy kJ<input id="fKj" inputmode="decimal"></label>
         <label for="fSug">Sugars g<input id="fSug" inputmode="decimal"></label>
         <label for="fSat">Sat. fat g<input id="fSat" inputmode="decimal"></label>
@@ -202,48 +133,110 @@ details[open] summary{margin-bottom:14px}
         <label for="fPro">Protein g<input id="fPro" inputmode="decimal"></label>
         <label for="fFib">Fibre g<input id="fFib" inputmode="decimal"></label>
       </div>
-      <div class="grid2">
-        <label for="fPrice">Price paid (£)<input id="fPrice" inputmode="decimal" placeholder="optional"></label>
-        <label for="fQty">Pack size (g or ml)<input id="fQty" inputmode="decimal"></label>
-      </div>
-      <label for="fFvl">Fruit, veg, legumes, nuts (% of recipe)<input id="fFvl" inputmode="decimal" placeholder="0"></label>
-      <label class="check" for="fOrg"><input type="checkbox" id="fOrg">Certified organic</label>
-      <label class="check" for="fDrink"><input type="checkbox" id="fDrink">It's a drink (values per 100 ml)</label>
-      <button class="btn primary" type="submit">Score this product</button>
+      <div class="g2"><label for="fPrice">Price paid (£)<input id="fPrice" inputmode="decimal" placeholder="optional"></label><label for="fQty">Pack size (g/ml)<input id="fQty" inputmode="decimal"></label></div>
+      <label for="fFvl">Fruit, veg, legumes, nuts (%)<input id="fFvl" inputmode="decimal" placeholder="0"></label>
+      <label class="chk" for="fOrg"><input type="checkbox" id="fOrg">Certified organic</label>
+      <label class="chk" for="fDrink"><input type="checkbox" id="fDrink">It's a drink</label>
+      <button class="btn" type="submit">Save &amp; score</button>
     </form>
-  </details>
+  </div>
+  <div class="card">
+    <h2>How the score works</h2>
+    <p>60% nutrition (Nutri-Score method), 30% additives, 10% organic. Any high-risk additive caps the score at 49. Additive ratings summarise regulatory reviews and studies; they're a guide, not medical advice.</p>
+    <button class="btn sec" id="clearHist" type="button">Clear history</button>
+  </div>
 </section>
 
+<!-- TAB BAR -->
 <style>
-.chips{display:flex;flex-wrap:wrap;gap:8px}
-.chip{display:inline-flex;align-items:center;gap:6px;padding:6px 6px 6px 12px;border-radius:99px;background:var(--paper);border:1px solid var(--line);font-size:14px}
-.chip button{border:0;background:var(--line);width:22px;height:22px;border-radius:50%;font-size:13px;line-height:1}
-.addw{display:flex;gap:8px}
-.addw input{flex:1;min-width:0;border:1.5px solid var(--line);background:var(--paper);border-radius:10px;padding:10px 12px}
-.addw button{border:0;border-radius:10px;padding:0 16px;background:var(--ink);color:var(--paper);font-weight:600}
+.tabs{display:grid;grid-template-columns:1fr 1fr 1fr;background:#fff;border-top:1px solid var(--line);padding:6px 0 calc(6px + env(safe-area-inset-bottom))}
+.tab{display:grid;justify-items:center;gap:2px;font-size:12px;font-weight:600;color:var(--muted);padding:4px 0}
+.tab svg{width:26px;height:26px}
+.tab[aria-current="page"]{color:var(--brand)}
+.tab.scan .disc{width:56px;height:56px;border-radius:50%;background:var(--brand);color:#fff;display:grid;place-items:center;margin-top:-22px;box-shadow:0 4px 14px rgba(36,161,72,.4)}
+.tab.scan[aria-current="page"] .disc{background:var(--ink)}
 </style>
-<section class="panel">
-  <h2>My watchlist</h2>
-  <p>Ingredients you want flagged on every product, whatever their rating.</p>
-  <div class="chips" id="watchChips"></div>
-  <form class="addw" id="watchForm"><input id="watchIn" placeholder="Add an ingredient, e.g. aspartame" aria-label="Ingredient to watch"><button type="submit">Add</button></form>
-</section>
+<nav class="tabs" aria-label="Sections">
+  <button class="tab" data-view="vHistory" type="button" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>History</button>
+  <button class="tab scan" data-view="vScan" type="button"><span class="disc"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M3 7V4h3M21 7V4h-3M3 17v3h3M21 17v3h-3M7 8v8M10 8v8M13 8v8M17 8v8"/></svg></span>Scan</button>
+  <button class="tab" data-view="vProfile" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>Profile</button>
+</nav>
+</div>
 
+<!-- PRODUCT SHEET -->
 <style>
-.hist{display:grid;gap:6px}
-.hitem{display:grid;grid-template-columns:44px 1fr auto;gap:12px;align-items:center;padding:10px;border-radius:12px;background:var(--paper);border:0;text-align:left;width:100%}
-.hitem .hs{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font-family:var(--display);font-weight:800;color:#fff;background:var(--rc)}
-.hitem small{display:block;color:var(--muted);font-size:12px}
-.hitem time{font-size:12px;color:var(--muted)}
+.sheet{position:fixed;inset:0;background:var(--bg);overflow-y:auto;z-index:10;padding-bottom:calc(30px + env(safe-area-inset-bottom));transform:translateY(0);transition:transform .25s ease}
+.sheet.closed{transform:translateY(100%);pointer-events:none}
+.sbar{position:sticky;top:0;z-index:2;background:#fff;display:flex;align-items:center;justify-content:space-between;padding:calc(env(safe-area-inset-top) + 8px) 10px 8px;border-bottom:1px solid var(--line)}
+.sbar button{width:44px;height:44px;display:grid;place-items:center;border-radius:50%}
+.sbar svg{width:24px;height:24px}
+.ptop{display:grid;grid-template-columns:110px 1fr;gap:16px;padding:18px;align-items:center}
+.ptop .thumb{width:110px;height:110px;border-radius:12px}
+.ptop .noimg{width:110px;height:110px;border-radius:12px;background:var(--band);display:grid;place-items:center;color:var(--info)}
+.pname{font-size:21px;font-weight:800;line-height:1.15;margin:0}
+.pbrand{color:var(--muted);font-size:15px;margin:3px 0 10px}
+.big{display:flex;align-items:center;gap:10px}
+.big i{width:22px;height:22px;border-radius:50%;background:var(--c)}
+.big strong{font-size:22px;font-weight:800}
+.big span{color:var(--muted);font-size:16px}
+.badges{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.bdg{font-size:12px;font-weight:700;padding:3px 9px;border-radius:99px;background:var(--band);color:var(--muted)}
+.bdg.g{background:var(--great);color:#fff}
+.band{background:var(--band);padding:20px 18px 8px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.band h2{margin:0;font-size:20px;font-weight:800}
+.band small{color:var(--muted);font-size:13px}
+.nr{border-bottom:1px solid var(--line)}
+.nr>button{display:grid;grid-template-columns:40px 1fr auto 14px 18px;gap:12px;align-items:center;padding:14px 18px;width:100%;text-align:left}
+.nr .ic{width:40px;height:40px;border-radius:50%;border:1.5px solid var(--line);display:grid;place-items:center;color:var(--muted)}
+.nr .ic svg{width:22px;height:22px}
+.nr b{display:block;font-size:16px;font-weight:700}
+.nr small{display:block;color:var(--muted);font-size:14px}
+.nr .val{font-size:15px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+.nr .dot{width:14px;height:14px;border-radius:50%;background:var(--c)}
+.nr .chev{width:18px;height:18px;color:var(--info);transition:transform .2s}
+.nr.open .chev{transform:rotate(180deg)}
+.nr .more{display:none;padding:0 18px 16px 70px}
+.nr.open .more{display:block}
+.scale{display:flex;gap:3px;margin:8px 0 4px;position:relative}
+.scale i{flex:1;height:8px;border-radius:4px}
+.scale em{position:absolute;top:-6px;width:4px;height:20px;border-radius:2px;background:var(--ink);transform:translateX(-50%)}
+.ticks{display:flex;justify-content:space-between;font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}
+.alist{display:grid;gap:10px}
+.arow{display:grid;grid-template-columns:12px 1fr auto;gap:10px;align-items:start;font-size:14px}
+.arow .dot{width:12px;height:12px;margin-top:4px}
+.arow code{font-weight:700;margin-right:4px}
+.arow p{margin:2px 0 0;color:var(--muted);font-size:13px}
+.arow .lv{font-size:12px;font-weight:700;color:var(--c);white-space:nowrap}
+.none{padding:14px 18px;color:var(--muted);font-size:15px;border-bottom:1px solid var(--line)}
+.seg{display:inline-flex;background:#fff;border-radius:99px;padding:3px}
+.seg button{padding:6px 12px;border-radius:99px;font-size:13px;font-weight:700;color:var(--muted)}
+.seg button[aria-pressed="true"]{background:var(--brand);color:#fff}
+.alts{display:flex;gap:12px;overflow-x:auto;padding:14px 18px 18px;scroll-snap-type:x mandatory}
+.alt{flex:0 0 150px;scroll-snap-align:start;text-align:left;display:grid;gap:6px;min-width:0}
+.alt .thumb{width:150px;height:150px;border-radius:12px}
+.alt .noimg{width:150px;height:150px;border-radius:12px;background:var(--band)}
+.alt b{font-size:14px;font-weight:700;line-height:1.2;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.alt small{color:var(--muted);font-size:13px}
+.tg{display:inline-block;font-size:11px;font-weight:700;padding:2px 7px;border-radius:99px;margin:0 4px 0 0;background:var(--band);color:var(--muted)}
+.tg.g{background:#E3F4E8;color:var(--great)}.tg.p{background:#E8EEFC;color:var(--watch)}
+.altmsg{padding:14px 18px;color:var(--muted);font-size:15px}
+.cost{display:grid;grid-template-columns:1fr auto;padding:12px 18px;border-bottom:1px solid var(--line);font-size:15px}
+.cost span:last-child{font-weight:700}
+.ingr{padding:14px 18px;font-size:14px;color:var(--muted);line-height:1.6}
+.ingr mark{background:none;color:var(--ink);font-weight:700;border-bottom:2px solid var(--poor)}
+.foot{padding:16px 18px;display:grid;gap:10px}
+.foot p{margin:0;font-size:12px;color:var(--muted)}
 </style>
-<section class="panel">
-  <h2>History</h2>
-  <div class="hist" id="hist"><p class="empty">Products you score will appear here on this phone.</p></div>
-</section>
-
-</main>
+<div class="sheet closed" id="sheet" role="dialog" aria-label="Product">
+  <div class="sbar">
+    <button type="button" id="closeSheet" aria-label="Back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <button type="button" id="editBtn" aria-label="Edit details"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg></button>
+  </div>
+  <div id="pBody"></div>
+</div>
 
 <script>
+
 /* ---------- Additive knowledge base ---------- */
 /* risk: 0 none, 1 limited, 2 moderate, 3 high, -1 info (fortificant) */
 const ADDS=[
@@ -459,97 +452,158 @@ function costOf(f){
 const OWN=/\b(tesco|sainsbury|asda|aldi|lidl|morrisons|co-?op|iceland|waitrose essential|stockwell|hearty food|just essentials|everyday essentials|smart price|milbona|crownfield|snackrite|harvest morn|cowbelle|savers|farm foods|m savers)\b/i;
 const isOwn=b=>OWN.test(b||"");
 const band=s=>s>=75?["Excellent","var(--great)"]:s>=50?["Good","var(--good)"]:s>=25?["Poor","var(--poor)"]:["Bad","var(--bad)"];
-</script>
 
+</script>
 <script>
 /* ---------- State ---------- */
 const $=id=>document.getElementById(id);
 const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 let watch=store.get("fs.watch",["folic acid"]);
 let history=store.get("fs.history",[]);
+let current=null;
+const COL={great:"var(--great)",good:"var(--good)",poor:"var(--poor)",bad:"var(--bad)"};
+const LV=["great","good","poor","bad"];
 
-const EXAMPLE={name:"Smoked ham slices",brand:"Example product",ingredients:"Pork (87%), water, salt, dextrose, stabilisers (E451, E450), antioxidant (sodium ascorbate), flavouring, preservative (sodium nitrite)",nova:4,kj:460,sug:1.1,sat:1.2,salt:2.1,pro:18,fib:0,fvl:0,org:false,extraCodes:[]};
+/* ---------- Icons ---------- */
+const I={
+kcal:'<path d="M12 3c2 3 5 5 5 9a5 5 0 0 1-10 0c0-2 1-3 2-4 0 2 1 3 2 3 0-3-1-5 1-8z"/>',
+sug:'<path d="M5 9l7-4 7 4v7l-7 4-7-4z"/><path d="M5 9l7 4 7-4M12 13v7"/>',
+sat:'<path d="M12 3c3 4 6 7 6 11a6 6 0 0 1-12 0c0-4 3-7 6-11z"/>',
+salt:'<path d="M8 10h8l-1 11H9z"/><path d="M9 10V7a3 3 0 0 1 6 0v3"/><path d="M11 5h0M13 5h0"/>',
+add:'<path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3"/><path d="M7 15h10"/>',
+pro:'<path d="M6 9v6M18 9v6M3 11v2M21 11v2M6 12h12"/>',
+fib:'<path d="M5 19c0-8 6-14 14-14 0 8-6 14-14 14z"/><path d="M5 19l9-9"/>',
+fvl:'<path d="M12 7c-4-2-8 1-7 6 1 5 4 8 7 7 3 1 6-2 7-7 1-5-3-8-7-6z"/><path d="M12 7c0-2 1-3 3-4"/>',
+org:'<path d="M12 21v-8M12 13c0-4-3-7-8-7 0 5 3 7 8 7zM12 13c0-3 2-6 7-6 0 4-2 6-7 6z"/>',
+eye:'<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+vit:'<rect x="4" y="9" width="16" height="6" rx="3"/><path d="M12 9v6"/>'
+};
+const svg=(k,cls)=>`<svg ${cls?`class="${cls}"`:""} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${I[k]||""}</svg>`;
+const CHEV='<svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
 
-/* ---------- Render result ---------- */
-function render(f,isExample){
-  const r=scoreProduct(f,watch);
-  const [vb,vc]=band(r.total);
-  $("scoreNum").textContent=r.total;
-  const arc=$("dialArc");arc.setAttribute("stroke",vc);arc.setAttribute("stroke-dasharray",(2*Math.PI*52*r.total/100).toFixed(1)+" 400");
-  $("prodName").textContent=f.name||"Unnamed product";
-  $("prodBrand").textContent=[f.brand,f.code].filter(Boolean).join(" · ");
-  const old=document.querySelector(".prod-img");if(old)old.remove();
-  if(f.img&&/^https:\/\//.test(f.img)){const im=document.createElement("img");im.className="prod-img";im.alt="";im.src=f.img;$("prodName").before(im)}
-  $("verdict").innerHTML=esc(vb)+(isExample?'<span class="tag">Example</span>':"")+(r.partial?'<span class="tag">No nutrition data</span>':"")+(proteinLevel(f)?`<span class="tag" style="background:var(--great);color:#fff">${proteinLevel(f)}</span>`:"")+(f.nova?`<span class="tag" title="NOVA processing group">NOVA ${esc(f.nova)}${f.nova==4?" · ultra-processed":""}</span>`:"");
-  $("verdict").style.setProperty("--vc",vc);
+/* ---------- Nutrient levels (per 100 g / 100 ml) ---------- */
+const TH={
+ kcal:{food:[160,360,560],drink:[14,35,49],t:["Low calorie","Low impact","A bit too caloric","Too caloric"],name:"Calories",unit:"kcal"},
+ sug:{food:[4.5,9,13.5],drink:[1,3,7],t:["Low sugar","Low impact","A bit too sweet","Too sweet"],name:"Sugar",unit:"g"},
+ sat:{food:[1,2,4],drink:[1,2,4],t:["Low saturated fat","Low impact","A bit too fatty","Too fatty"],name:"Saturated fat",unit:"g"},
+ salt:{food:[.46,.92,1.62],drink:[.46,.92,1.62],t:["Low salt","Low impact","A bit too salty","Too salty"],name:"Salt",unit:"g"}
+};
+const lvlOf=(v,t)=>v<=t[0]?0:v<=t[1]?1:v<=t[2]?2:3;
+function scaleHTML(v,t,rev){
+  const max=t[2]*1.5,pts=[0,...t,max];let i=Math.min(3,lvlOf(v,t));
+  const frac=Math.max(0,Math.min(1,(v-pts[i])/(pts[i+1]-pts[i])));
+  const pos=(i+frac)/4*100;
+  const cols=rev?["bad","poor","good","great"]:LV;
+  return `<div class="scale">${cols.map(c=>`<i style="background:${COL[c]}"></i>`).join("")}<em style="left:${pos.toFixed(1)}%"></em></div><div class="ticks"><span>0</span>${t.map(x=>`<span>${x}</span>`).join("")}<span></span></div>`;
+}
+const fmt=(v,d=1)=>v==null?"–":(Math.round(v*10**d)/10**d).toString();
 
-  const g=r.ns?r.ns.grade:"–";
-  const nsCols={A:"#1E8F4E",B:"#7DBA3C",C:"#F2C230",D:"#E5862B",E:"#D23B2E"};
-  $("parts").innerHTML=
-    `<div class="part"><span>Nutrition</span><b>${r.nut==null?"–":r.nut}</b><div class="ns">${"ABCDE".split("").map(L=>`<i style="background:${nsCols[L]}" class="${L===g?"on":""}">${L}</i>`).join("")}</div></div>`+
-    `<div class="part"><span>Additives</span><b>${r.addScore}</b><em>${r.high?"high-risk found":"out of 100"}</em></div>`+
-    `<div class="part"><span>Organic</span><b>${f.org?"Yes":"No"}</b><em>${f.org?"+10":"+0"}</em></div>`;
+function analyse(f,r){
+  const neg=[],pos=[],k=f.drink?"drink":"food",u=f.drink?"ml":"g";
+  const kcal=f.kj!=null?f.kj/4.184:null;
+  [["kcal",kcal],["sug",f.sug],["sat",f.sat],["salt",f.salt]].forEach(([key,v])=>{
+    if(v==null)return;const d=TH[key],l=lvlOf(v,d[k]);
+    const row={id:key,icon:key,title:d.name,sub:d.t[l],val:`${fmt(v,key==="kcal"?0:1)} ${d.unit}`,c:LV[l],more:scaleHTML(v,d[k])+`<p style="margin:8px 0 0;font-size:13px;color:var(--muted)">Per 100 ${u}.</p>`};
+    (l<=1?pos:neg).push(row);
+  });
+  /* protein: green-flagged */
+  if(f.pro!=null&&!f.drink){
+    const pl=proteinLevel(f);
+    if(f.pro>=8||pl==="High protein")pos.unshift({id:"pro",icon:"pro",title:"Protein",sub:pl==="High protein"?"High protein · excellent amount":"Excellent amount of protein",val:`${fmt(f.pro)} g`,c:"great",more:scaleHTML(f.pro,[4.8,8,12],true)+pctLine(f)});
+    else if(f.pro>=4.8||pl)pos.unshift({id:"pro",icon:"pro",title:"Protein",sub:"Some protein",val:`${fmt(f.pro)} g`,c:"good",more:pctLine(f)});
+  }
+  if(f.fib!=null&&f.fib>=3.5)pos.push({id:"fib",icon:"fib",title:"Fibre",sub:f.fib>=4.7?"Excellent amount of fibre":"Some fibre",val:`${fmt(f.fib)} g`,c:f.fib>=4.7?"great":"good"});
+  if(f.fvl>=40)pos.push({id:"fvl",icon:"fvl",title:"Fruits & vegetables",sub:f.fvl>=80?"Excellent quantity":"Some fruit & veg",val:`${Math.round(f.fvl)} %`,c:f.fvl>=80?"great":"good"});
+  /* additives */
+  const adds=r.flags.list.filter(x=>typeof x.risk==="number"&&x.risk>=0);
+  const risky=adds.filter(x=>x.risk>0).sort((a,b)=>b.risk-a.risk);
+  const fort=r.flags.list.filter(x=>x.risk===-1);
+  const aRow=list=>`<div class="alist">${list.map(x=>{const [lbl,col]=RISK[x.risk];return `<div class="arow" style="--c:${col}"><i class="dot" style="background:${col}"></i><div><code>${esc(x.code)}</code>${esc(x.name)}<p>${esc(x.note)}</p></div><span class="lv">${esc(lbl)}</span></div>`}).join("")}</div>`;
+  if(risky.length){
+    const top=risky[0].risk;
+    neg.unshift({id:"add",icon:"add",title:"Additives",sub:top===3?"Contains a high-risk additive":top===2?"Contains additives to avoid":"Contains limited-risk additives",val:`${risky.length}`,c:top===3?"bad":top===2?"poor":"good",more:aRow(adds.sort((a,b)=>b.risk-a.risk)),open:top>=2});
+  }else if(f.ingredients){
+    pos.push({id:"add",icon:"add",title:"Additives",sub:adds.length?"Only harmless additives":"No additives",val:adds.length?`${adds.length}`:"",c:"great",more:adds.length?aRow(adds):""});
+  }
+  const w=r.flags.list.filter(x=>x.watch);
+  if(w.length)neg.unshift({id:"watch",icon:"eye",title:"Your watchlist",sub:w.map(x=>x.name).join(", "),val:`${w.length}`,c:"watch",more:`<div class="alist">${w.map(x=>`<div class="arow"><i class="dot" style="background:var(--watch)"></i><div>${x.code?`<code>${esc(x.code)}</code>`:""}${esc(x.name)}<p>${esc(x.note)}</p></div><span class="lv" style="color:var(--watch)">${esc(x.risk==="w"?"Watchlist":RISK[x.risk][0])}</span></div>`).join("")}</div>`,open:true});
+  if(fort.length)pos.push({id:"vit",icon:"vit",title:"Added vitamins & minerals",sub:fort.map(x=>x.name).join(", "),val:"",c:"great"});
+  if(f.org)pos.push({id:"org",icon:"org",title:"Organic",sub:"Certified organic",val:"",c:"great"});
+  return{neg,pos};
+}
+function pctLine(f){if(!(f.kj>0))return"";const p=Math.round(f.pro*4/(f.kj/4.184)*100);return `<p style="margin:8px 0 0;font-size:13px;color:var(--muted)">${p}% of its calories come from protein. "High protein" on UK labels means at least 20%.</p>`}
+const rowHTML=x=>`<div class="nr${x.open?" open":""}"><button type="button"${x.more?"":" disabled"}><span class="ic">${svg(x.icon)}</span><span><b>${esc(x.title)}</b><small>${esc(x.sub)}</small></span><span class="val">${esc(x.val)}</span><i class="dot" style="--c:${x.c==="watch"?"var(--watch)":COL[x.c]}"></i>${x.more?CHEV:"<span></span>"}</button>${x.more?`<div class="more">${x.more}</div>`:""}</div>`;
 
-  const goods=goodPoints(f,r);
-  $("goodSec").classList.toggle("hidden",!goods.length);
-  $("goodRows").innerHTML=goods.map(([t,d])=>`<div class="row" style="--rc:var(--great)"><span class="dot"></span><div><b>${esc(t)}</b><p>${esc(d)}</p></div><span class="lvl">Good</span></div>`).join("");
+/* ---------- Product sheet ---------- */
+const imgHTML=(f,cls)=>f.img&&/^https:\/\//.test(f.img)?`<img class="thumb ${cls||""}" src="${esc(f.img)}" alt="" loading="lazy">`:`<span class="noimg ${cls||""}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M4 8l8-4 8 4v8l-8 4-8-4z"/><path d="M4 8l8 4 8-4M12 12v8"/></svg></span>`;
+function render(f){
+  const r=scoreProduct(f,watch),[vb,vc]=band(r.total),{neg,pos}=analyse(f,r),pl=proteinLevel(f);
   const c=costOf(f);
-  $("costSec").classList.toggle("hidden",!c);
-  if(c)$("costRows").innerHTML=c.map(([k,v])=>`<div class="nrow"><span>${esc(k)}</span><span></span><span style="color:var(--ink)">${esc(v)}</span></div>`).join("");
-  const order=x=>x.watch?5:x.risk==="w"?5:x.risk===-1?-1:x.risk;
-  const list=r.flags.list.slice().sort((a,b)=>order(b)-order(a));
-  const nFlag=list.filter(x=>x.risk>0||x.watch).length;
-  $("addCount").textContent=list.length?`${nFlag} flagged · ${list.length} found`:"";
-  $("addRows").innerHTML=list.length?list.map(x=>{
-    const [lbl,col]=RISK[x.risk];const c=x.watch&&x.risk!=="w"?RISK.w[1]:col;
-    return `<div class="row" style="--rc:${col}"><span class="dot"></span><div><b>${x.code?`<code>${esc(x.code)}</code>`:""}${esc(x.name)}</b><p>${esc(x.note)}${x.watch&&x.risk!=="w"?" On your watchlist.":""}</p></div><span class="lvl" style="color:${c}">${x.watch?"Watchlist · ":""}${esc(lbl)}</span></div>`}).join("")
-    :'<p class="empty">No additives detected in the ingredients.</p>';
-
-  if(r.ns){
-    const p=r.ns.p;
-    const row=(name,val,unit,pts,max,good)=>{const ratio=pts/max;const col=good?(pts>0?"var(--great)":"var(--muted)"):(ratio>=.6?"var(--bad)":ratio>=.3?"var(--poor)":"var(--great)");return `<div class="nrow"><span>${name}</span><span>${val==null?"–":esc(val)+" "+unit}</span><span style="color:${col}">${good?"+":"−"}${pts}</span></div>`};
-    $("nutRows").innerHTML=
-      row("Energy",f.kj,"kJ",p.energy,10)+row("Sugars",f.sug,"g",p.sugars,r.ns.drink?10:15)+row("Saturated fat",f.sat,"g",p.satfat,10)+row("Salt",f.salt,"g",p.salt,20)+(r.ns.drink&&p.sweet?row("Sweeteners","yes","",p.sweet,4):"")+
-      row("Protein"+(r.ns.useProt?"":" (not counted)"),f.pro,"g",r.ns.useProt?p.protein:0,7,true)+row("Fibre",f.fib,"g",p.fibre,5,true)+row("Fruit/veg/legumes",f.fvl||0,"%",p.fvl,5,true)+
-      `<div class="nrow"><span><b>Nutri-Score ${r.ns.grade}</b>${r.ns.drink?" (drinks)":""}</span><span>${r.ns.raw} pts</span><span></span></div>`;
-  }else $("nutRows").innerHTML='<p class="empty">Add energy, sugars, saturated fat and salt per 100 g to get a nutrition score.</p>';
-
-  let html=esc(f.ingredients||"");
-  if(html){
-    const needles=[...new Set(r.flags.hits)].filter(Boolean).sort((a,b)=>b.length-a.length).map(n=>n.replace(/[.*+?^${}()|[\]\\]/g,"\\$&"));
-    if(needles.length){const re=new RegExp("("+needles.map(n=>esc(n)).join("|")+")","gi");html=html.replace(re,'<mark style="--rc:var(--poor)">$1</mark>')}
-    $("ingrOut").innerHTML=html;
-  }else $("ingrOut").textContent="No ingredients entered.";
+  let ingr=esc(f.ingredients||"");
+  if(ingr){const needles=[...new Set(r.flags.hits)].filter(Boolean).sort((a,b)=>b.length-a.length).map(n=>esc(n).replace(/[.*+?^${}()|[\]\\]/g,"\\$&"));if(needles.length)ingr=ingr.replace(new RegExp("("+needles.join("|")+")","gi"),"<mark>$1</mark>")}
+  $("pBody").innerHTML=`
+  <div class="ptop">${imgHTML(f)}<div>
+    <h1 class="pname">${esc(f.name||"Unnamed product")}</h1><div class="pbrand">${esc(f.brand||"")}</div>
+    <div class="big" style="--c:${vc}"><i></i><strong>${r.total}/100</strong><span>${vb}</span></div>
+    <div class="badges">${pl?`<span class="bdg g">${pl}</span>`:""}${r.ns?`<span class="bdg">Nutri-Score ${r.ns.grade}</span>`:""}${f.nova?`<span class="bdg">NOVA ${esc(f.nova)}${f.nova==4?" · ultra-processed":""}</span>`:""}${r.partial?'<span class="bdg">No nutrition data</span>':""}</div>
+  </div></div>
+  <div class="band"><h2>Negatives</h2><small>per 100 ${f.drink?"ml":"g"}</small></div>
+  ${neg.length?neg.map(rowHTML).join(""):'<div class="none">Nothing to worry about.</div>'}
+  <div class="band"><h2>Positives</h2><small>per 100 ${f.drink?"ml":"g"}</small></div>
+  ${pos.length?pos.map(rowHTML).join(""):'<div class="none">No standout positives.</div>'}
+  ${c?`<div class="band"><h2>Price</h2></div>${c.map(([k,v])=>`<div class="cost"><span>${esc(k)}</span><span>${esc(v)}</span></div>`).join("")}`:""}
+  <div class="band"><h2>Better choices</h2><div class="seg" role="group" aria-label="Sort alternatives"><button type="button" id="sortHealth" aria-pressed="${swapSort==="health"}">Healthiest</button><button type="button" id="sortValue" aria-pressed="${swapSort==="value"}">Cheapest</button></div></div>
+  <div id="swaps"><p class="altmsg">Finding alternatives…</p></div>
+  <div class="band"><h2>Ingredients</h2></div>
+  <div class="ingr">${ingr||"No ingredients listed."}</div>
+  <div class="foot"><button class="btn sec" type="button" id="editBtn2">Edit or add missing details</button><p>${f.code?`Barcode ${esc(f.code)} · `:""}Data: Open Food Facts${c&&!f.price?" · prices: Open Prices":""}. Ratings are a guide, not medical advice.</p></div>`;
+  $("sortHealth").onclick=()=>setSort("health");$("sortValue").onclick=()=>setSort("value");
+  $("editBtn2").onclick=editCurrent;
   return r;
 }
+$("pBody").addEventListener("click",e=>{const b=e.target.closest(".nr>button");if(b&&!b.disabled)b.parentElement.classList.toggle("open");const a=e.target.closest(".alt");if(a)lookup(a.dataset.code)});
+function openProduct(f){current=f;render(f);$("sheet").classList.remove("closed");$("sheet").scrollTop=0;stopScan();findSwaps(f)}
+function closeProduct(){$("sheet").classList.add("closed");if(activeView==="vScan")startScan()}
+$("closeSheet").onclick=closeProduct;
+function editCurrent(){if(!current)return;fillForm(current);$("formTitle").textContent="Edit product";$("sheet").classList.add("closed");showView("vProfile");setTimeout(()=>$("formCard").scrollIntoView({behavior:"smooth"}),50)}
+$("editBtn").onclick=editCurrent;
+addEventListener("popstate",()=>{if(!$("sheet").classList.contains("closed"))closeProduct()});
+
+/* ---------- Views ---------- */
+let activeView="vHistory";
+function showView(id){
+  activeView=id;
+  ["vHistory","vScan","vProfile"].forEach(v=>$(v).classList.toggle("hidden",v!==id));
+  document.querySelectorAll(".tab").forEach(t=>{if(t.dataset.view===id)t.setAttribute("aria-current","page");else t.removeAttribute("aria-current")});
+  document.querySelector('meta[name="theme-color"]').content=id==="vScan"?"#000000":"#FFFFFF";
+  if(id==="vScan")startScan();else stopScan();
+}
+document.querySelectorAll(".tab").forEach(t=>t.onclick=()=>{$("sheet").classList.add("closed");showView(t.dataset.view)});
 
 /* ---------- Form ---------- */
 const num=v=>{const x=parseFloat(String(v).replace(",","."));return isNaN(x)?null:x};
-function readForm(){return{name:$("fName").value.trim(),brand:$("fBrand").value.trim(),ingredients:$("fIngr").value.trim(),kj:num($("fKj").value),sug:num($("fSug").value),sat:num($("fSat").value),salt:num($("fSalt").value),pro:num($("fPro").value),fib:num($("fFib").value),fvl:num($("fFvl").value)||0,org:$("fOrg").checked,drink:$("fDrink").checked,price:num($("fPrice").value),qty:num($("fQty").value),extraCodes:readForm.extra||[],...(readForm.meta||{})}}
+function readForm(){return{...(readForm.meta||{}),name:$("fName").value.trim(),brand:$("fBrand").value.trim(),ingredients:$("fIngr").value.trim(),kj:num($("fKj").value),sug:num($("fSug").value),sat:num($("fSat").value),salt:num($("fSalt").value),pro:num($("fPro").value),fib:num($("fFib").value),fvl:num($("fFvl").value)||0,org:$("fOrg").checked,drink:$("fDrink").checked,price:num($("fPrice").value),qty:num($("fQty").value),extraCodes:readForm.extra||[]}}
 function fillForm(f){$("fName").value=f.name||"";$("fBrand").value=f.brand||"";$("fIngr").value=f.ingredients||"";[["fKj","kj"],["fSug","sug"],["fSat","sat"],["fSalt","salt"],["fPro","pro"],["fFib","fib"],["fFvl","fvl"]].forEach(([id,k])=>$(id).value=f[k]??"");$("fOrg").checked=!!f.org;$("fPrice").value=f.price??"";$("fQty").value=f.qty??"";$("fDrink").checked=!!f.drink;readForm.extra=f.extraCodes||[];readForm.meta={code:f.code||"",nova:f.nova||null,img:f.img||"",cats:f.cats||[],offPrice:f.offPrice||null}}
-function scoreAndSave(f){
-  const r=render(f,false);
-  history=[{id:Date.now(),ts:Date.now(),score:r.total,f},...history.filter(h=>!(h.f.name===f.name&&h.f.brand===f.brand&&h.f.ingredients===f.ingredients))].slice(0,40);
+function save(f){
+  const score=scoreProduct(f,watch).total;
+  history=[{ts:Date.now(),score,f},...history.filter(h=>f.code?h.f.code!==f.code:!(h.f.name===f.name&&h.f.brand===f.brand))].slice(0,60);
   store.set("fs.history",history);renderHistory();
-  $("result").scrollIntoView({behavior:"smooth",block:"start"});
 }
-$("form").addEventListener("submit",e=>{e.preventDefault();const f=readForm();if(!f.ingredients&&f.kj==null){setStatus("Add ingredients or nutrition values first.",true);return}current={f,example:false};scoreAndSave(f);findSwaps(f)});
+$("form").addEventListener("submit",e=>{e.preventDefault();const f=readForm();if(!f.ingredients&&f.kj==null)return;save(f);openProduct(f);$("form").reset();readForm.meta=null;readForm.extra=[];$("formTitle").textContent="Add or edit a product"});
 
 /* ---------- Watchlist ---------- */
-function renderWatch(){
-  $("watchChips").innerHTML=watch.length?watch.map((w,i)=>`<span class="chip">${esc(w)}<button type="button" data-i="${i}" aria-label="Remove ${esc(w)}">✕</button></span>`).join(""):'<p class="empty">Nothing on your watchlist.</p>';
-}
-$("watchChips").addEventListener("click",e=>{const b=e.target.closest("button[data-i]");if(!b)return;watch.splice(+b.dataset.i,1);store.set("fs.watch",watch);renderWatch();rerenderCurrent()});
-$("watchForm").addEventListener("submit",e=>{e.preventDefault();const v=$("watchIn").value.trim();if(v&&!watch.some(w=>lc(w)===lc(v))){watch.push(v);store.set("fs.watch",watch);renderWatch();rerenderCurrent()}$("watchIn").value=""});
-let current={f:EXAMPLE,example:true};
-function rerenderCurrent(){render(current.f,current.example)}
+function renderWatch(){$("watchChips").innerHTML=watch.length?watch.map((w,i)=>`<span class="chip">${esc(w)}<button type="button" data-i="${i}" aria-label="Remove ${esc(w)}">✕</button></span>`).join(""):'<p>Nothing on your watchlist.</p>'}
+$("watchChips").addEventListener("click",e=>{const b=e.target.closest("button[data-i]");if(!b)return;watch.splice(+b.dataset.i,1);store.set("fs.watch",watch);renderWatch();rescoreHistory()});
+$("watchForm").addEventListener("submit",e=>{e.preventDefault();const v=$("watchIn").value.trim();if(v&&!watch.some(w=>lc(w)===lc(v))){watch.push(v);store.set("fs.watch",watch);renderWatch();rescoreHistory()}$("watchIn").value=""});
+function rescoreHistory(){history.forEach(h=>h.score=scoreProduct(h.f,watch).total);store.set("fs.history",history);renderHistory()}
 
 /* ---------- History ---------- */
 function renderHistory(){
-  if(!history.length){$("hist").innerHTML='<p class="empty">Products you score will appear here on this phone.</p>';return}
-  $("hist").innerHTML=history.map((h,i)=>{const [,c]=band(h.score);const d=new Date(h.ts);return `<button type="button" class="hitem" data-i="${i}" style="--rc:${c}"><span class="hs">${h.score}</span><span><b>${esc(h.f.name||"Unnamed product")}</b><small>${esc(h.f.brand||"")}</small></span><time datetime="${d.toISOString()}">${d.toLocaleDateString(undefined,{day:"numeric",month:"short"})}</time></button>`}).join("");
+  if(!history.length){$("hist").innerHTML=`<div class="empty"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M3 7V4h3M21 7V4h-3M3 17v3h3M21 17v3h-3M7 8v8M10 8v8M13 8v8M17 8v8"/></svg>Tap <b>Scan</b> and point your camera at a barcode. Products you scan appear here.</div>`;return}
+  $("hist").innerHTML=history.map((h,i)=>{const [lbl,c]=band(h.score);const d=new Date(h.ts);return `<button type="button" class="hrow" data-i="${i}">${imgHTML(h.f)}<span><b>${esc(h.f.name||"Unnamed product")}</b><small>${esc(h.f.brand||"")}</small><span class="sline" style="--c:${c}"><i></i><strong>${h.score}/100</strong>${lbl}</span></span><time datetime="${d.toISOString()}">${d.toLocaleDateString(undefined,{day:"numeric",month:"short"})}</time></button>`}).join("");
 }
-$("hist").addEventListener("click",e=>{const b=e.target.closest(".hitem");if(!b)return;const h=history[+b.dataset.i];current={f:h.f,example:false};fillForm(h.f);render(h.f,false);findSwaps(h.f);$("result").scrollIntoView({behavior:"smooth"})});
+$("hist").addEventListener("click",e=>{const b=e.target.closest(".hrow");if(b)openProduct(history[+b.dataset.i].f)});
+$("clearHist").onclick=()=>{history=[];store.set("fs.history",history);renderHistory()};
 
 /* ---------- Barcode scanning ---------- */
 function setStatus(t,err){$("status").textContent=t;$("status").classList.toggle("err",!!err)}
@@ -557,7 +611,7 @@ const FORMATS=["ean_13","ean_8","upc_a","upc_e"];
 let detector=null,stream=null,scanning=false,zx=null,zxControls=null,busy=false;
 async function getDetector(){
   if(detector)return detector;
-  if("BarcodeDetector" in window){try{const ok=await BarcodeDetector.getSupportedFormats();detector=new BarcodeDetector({formats:FORMATS.filter(f=>ok.includes(f))});return detector}catch(e){}}
+  if("BarcodeDetector" in window){try{const ok=await BarcodeDetector.getSupportedFormats();const fm=FORMATS.filter(f=>ok.includes(f));if(fm.length){detector=new BarcodeDetector({formats:fm});return detector}}catch(e){}}
   return null;
 }
 async function loadZX(){
@@ -566,169 +620,131 @@ async function loadZX(){
   zx=new ZXingBrowser.BrowserMultiFormatReader();return zx;
 }
 async function startScan(){
-  if(scanning){stopScan();return}
-  const v=$("video");
-  try{
-    stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"},width:{ideal:1280},height:{ideal:720}},audio:false});
-  }catch(e){setStatus("Camera blocked. Allow camera access for this site in Chrome settings, or use Photo of barcode.",true);return}
-  v.srcObject=stream;await v.play();
-  scanning=true;$("viewer").classList.remove("hidden");$("scanLbl").textContent="Stop";setStatus("Point the camera at the barcode.");
+  if(scanning)return;
+  const v=$("video");$("camStart").classList.add("hidden");
+  try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"},width:{ideal:1280},height:{ideal:720}},audio:false})}
+  catch(e){$("camStart").classList.remove("hidden");setStatus("Camera is off. Tap Turn on camera and allow access.",true);return}
+  if(activeView!=="vScan"){stream.getTracks().forEach(t=>t.stop());stream=null;return}
+  v.srcObject=stream;try{await v.play()}catch(e){}
+  scanning=true;setStatus("Hold steady over the barcode");
   const d=await getDetector();
-  if(d){
-    const tick=async()=>{
-      if(!scanning)return;
-      try{const r=await d.detect(v);if(r.length){onCode(r[0].rawValue);return}}catch(e){}
-      setTimeout(tick,180);
-    };tick();
-  }else{
-    try{
-      const reader=await loadZX();stream.getTracks().forEach(t=>t.stop());
-      zxControls=await reader.decodeFromConstraints({video:{facingMode:{ideal:"environment"}}},v,(res)=>{if(res&&scanning)onCode(res.getText())});
-    }catch(e){stopScan();setStatus("This phone's browser can't scan live. Use Photo of barcode or type the number.",true)}
+  if(d){const tick=async()=>{if(!scanning)return;try{const r=await d.detect(v);if(r.length){onCode(r[0].rawValue);return}}catch(e){}setTimeout(tick,150)};tick()}
+  else{
+    try{const reader=await loadZX();if(!scanning)return;stream.getTracks().forEach(t=>t.stop());zxControls=await reader.decodeFromConstraints({video:{facingMode:{ideal:"environment"}}},v,res=>{if(res&&scanning)onCode(res.getText())})}
+    catch(e){stopScan();setStatus("Live scanning isn't supported here. Use a photo or type the number.",true)}
   }
 }
 function stopScan(){
-  scanning=false;$("viewer").classList.add("hidden");$("scanLbl").textContent="Start scanning";
+  scanning=false;
   if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}
   if(zxControls){try{zxControls.stop()}catch(e){}zxControls=null}
 }
-function onCode(code){
-  stopScan();
-  if(navigator.vibrate)try{navigator.vibrate(80)}catch(e){}
-  lookup(code);
-}
-$("scanBtn").onclick=startScan;
+function onCode(code){stopScan();try{navigator.vibrate&&navigator.vibrate(60)}catch(e){}lookup(code)}
+$("camStartBtn").onclick=startScan;
 $("photoBtn").onclick=()=>$("photoIn").click();
 $("photoIn").onchange=async e=>{
-  const file=e.target.files[0];e.target.value="";if(!file)return;
-  setStatus("Reading the barcode…");
+  const file=e.target.files[0];e.target.value="";if(!file)return;setStatus("Reading the barcode…");
   try{
     const d=await getDetector();
-    if(d){const bmp=await createImageBitmap(file);const r=await d.detect(bmp);if(r.length){lookup(r[0].rawValue);return}}
+    if(d){const r=await d.detect(await createImageBitmap(file));if(r.length){lookup(r[0].rawValue);return}}
     else{const reader=await loadZX();const url=URL.createObjectURL(file);try{const r=await reader.decodeFromImageUrl(url);lookup(r.getText());return}finally{URL.revokeObjectURL(url)}}
-    setStatus("No barcode found in that photo. Get closer and keep it sharp.",true);
-  }catch(err){setStatus("No barcode found in that photo. Get closer and keep it sharp.",true)}
+  }catch(err){}
+  setStatus("No barcode found in that photo. Get closer and keep it sharp.",true);
 };
 $("manualForm").addEventListener("submit",e=>{e.preventDefault();const c=$("codeIn").value.replace(/\D/g,"");if(c.length<8){setStatus("Barcodes are 8 to 14 digits.",true);return}lookup(c)});
 
-/* ---------- Open Food Facts lookup ---------- */
-const FIELDS="code,product_name,product_name_en,generic_name,brands,ingredients_text_en,ingredients_text,additives_tags,nutriments,nova_group,labels_tags,image_front_small_url,categories_tags,product_quantity,fruits-vegetables-nuts-estimate-from-ingredients_100g,fruits-vegetables-legumes-estimate-from-ingredients_100g";
+/* ---------- Open Food Facts ---------- */
+const FIELDS="code,product_name,product_name_en,generic_name,brands,ingredients_text_en,ingredients_text,additives_tags,nutriments,nova_group,labels_tags,image_front_small_url,image_front_url,categories_tags,product_quantity,fruits-vegetables-nuts-estimate-from-ingredients_100g,fruits-vegetables-legumes-estimate-from-ingredients_100g";
 const n0=v=>v==null||v===""||isNaN(+v)?null:Math.round(+v*100)/100;
 function fromOFF(p,code){
   const n=p.nutriments||{};
   let kj=n["energy-kj_100g"]??(n.energy_unit==="kcal"?null:n.energy_100g);
   if(kj==null&&n["energy-kcal_100g"]!=null)kj=n["energy-kcal_100g"]*4.184;
   let salt=n.salt_100g;if(salt==null&&n.sodium_100g!=null)salt=n.sodium_100g*2.5;
-  const labels=p.labels_tags||[];
-  return{
-    code,name:p.product_name_en||p.product_name||p.generic_name||"Unnamed product",brand:(p.brands||"").split(",")[0].trim(),
+  const cats=p.categories_tags||[];
+  return{code,name:p.product_name_en||p.product_name||p.generic_name||"Unnamed product",brand:(p.brands||"").split(",")[0].trim(),
     ingredients:p.ingredients_text_en||p.ingredients_text||"",
     kj:n0(kj),sug:n0(n.sugars_100g),sat:n0(n["saturated-fat_100g"]),salt:n0(salt),pro:n0(n.proteins_100g),fib:n0(n.fiber_100g),
     fvl:Math.round(+(p["fruits-vegetables-legumes-estimate-from-ingredients_100g"]??p["fruits-vegetables-nuts-estimate-from-ingredients_100g"]??0))||0,
-    org:labels.some(l=>/organic|bio\b|^en:eu-organic/.test(l)),
-    drink:(p.categories_tags||[]).includes("en:beverages")&&!(p.categories_tags||[]).some(c=>/milks$|dairies|yogurts/.test(c)),
-    cats:(p.categories_tags||[]).filter(c=>c.startsWith("en:")),qty:n0(p.product_quantity),
-    nova:p.nova_group||null,img:p.image_front_small_url||"",
-    extraCodes:(p.additives_tags||[]).map(t=>t.replace(/^en:/,""))
-  };
+    org:(p.labels_tags||[]).some(l=>/organic|bio\b|^en:eu-organic/.test(l)),
+    drink:cats.includes("en:beverages")&&!cats.some(c=>/milks$|dairies|yogurts/.test(c)),
+    cats:cats.filter(c=>c.startsWith("en:")),qty:n0(p.product_quantity),
+    nova:p.nova_group||null,img:p.image_front_url||p.image_front_small_url||"",
+    extraCodes:(p.additives_tags||[]).map(t=>t.replace(/^en:/,""))};
 }
 async function lookup(code){
-  if(busy)return;busy=true;
-  $("codeIn").value=code;setStatus(`Looking up ${code}…`);
+  if(busy)return;busy=true;$("codeIn").value=code;setStatus(`Looking up ${code}…`);
   try{
     const res=await fetch(`https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(code)}.json?fields=${FIELDS}`);
-    if(!res.ok&&res.status!==404)throw new Error("http "+res.status);
+    if(!res.ok&&res.status!==404)throw new Error("http");
     const j=await res.json();
     if(j.status!==1||!j.product){
-      setStatus(`Barcode ${code} isn't in Open Food Facts yet. Type the label details below to score it.`,true);
-      fillForm({code,name:"",brand:"",ingredients:""});$("formBox").open=true;$("fName").focus();return;
+      setStatus(`${code} isn't in the database yet.`,true);
+      fillForm({code});$("formTitle").textContent="Add this product";$("sheet").classList.add("closed");showView("vProfile");setTimeout(()=>{$("formCard").scrollIntoView({behavior:"smooth"});$("fName").focus()},60);return;
     }
     const f=fromOFF(j.product,code);
-    const up=userPrice(code);if(up){f.price=up.price}else{f.offPrice=await getPrice(code,f.qty)}
-    fillForm(f);current={f,example:false};scoreAndSave(f);
-    findSwaps(f);
-    const miss=[!f.ingredients&&"ingredients",f.kj==null&&"nutrition"].filter(Boolean);
-    setStatus(miss.length?`Found it, but the ${miss.join(" and ")} ${miss.length>1?"are":"is"} missing. Add them under Check or type details.`:"Found it. Scan another whenever you're ready.",!!miss.length);
-  }catch(e){
-    setStatus(navigator.onLine===false?"You're offline. Connect to look up products.":"Couldn't reach Open Food Facts. Try again in a moment.",true);
-  }finally{busy=false}
+    const up=userPrice(code);if(up)f.price=up.price,f.qty=f.qty||history.find(h=>h.f.code===code).f.qty;else f.offPrice=await getPrice(code,f.qty);
+    save(f);openProduct(f);setStatus("Hold steady over the barcode");
+  }catch(e){setStatus(navigator.onLine===false?"You're offline. Connect to look up products.":"Couldn't reach Open Food Facts. Try again.",true)}
+  finally{busy=false}
 }
 
-/* ---------- Prices (Open Prices) ---------- */
+/* ---------- Prices ---------- */
 const priceCache={};
 async function getPrice(code,qty){
-  if(!code)return null;
-  if(code in priceCache)return priceCache[code];
-  priceCache[code]=null;
+  if(!code)return null;if(code in priceCache)return priceCache[code];priceCache[code]=null;
   try{
     const res=await fetch(`https://prices.openfoodfacts.org/api/v1/prices?product_code=${encodeURIComponent(code)}&order_by=-date&size=10`);
-    if(!res.ok)return null;
-    const j=await res.json();const items=(j.items||[]).filter(i=>i.price>0);
-    const it=items.find(i=>i.currency==="GBP")||null;
-    if(!it)return null;
-    let per100=null;
-    if(it.price_per==="KILOGRAM")per100=it.price/10;else if(qty)per100=unitPrice(it.price,qty);
-    const shop=(it.location&&(it.location.osm_brand||it.location.osm_name))||"";
-    return priceCache[code]={price:it.price_per==="KILOGRAM"?null:it.price,per100,shop,date:it.date||""};
+    if(!res.ok)return null;const j=await res.json();
+    const it=(j.items||[]).find(i=>i.price>0&&i.currency==="GBP");if(!it)return null;
+    const per100=it.price_per==="KILOGRAM"?it.price/10:(qty?unitPrice(it.price,qty):null);
+    return priceCache[code]={price:it.price_per==="KILOGRAM"?null:it.price,per100,shop:(it.location&&(it.location.osm_brand||it.location.osm_name))||""};
   }catch(e){return null}
 }
 function userPrice(code){const h=history.find(h=>h.f.code===code&&h.f.price);return h?{price:h.f.price,per100:unitPrice(h.f.price,h.f.qty),shop:"you paid"}:null}
 
-/* ---------- Better swaps ---------- */
+/* ---------- Alternatives ---------- */
 let swapList=[],swapSort="health",swapToken=0;
 async function findSwaps(f){
-  const box=$("swaps"),tok=++swapToken;
-  if(!f.code||!f.cats||!f.cats.length){swapList=[];box.innerHTML='<p class="empty">Swaps need a barcode scan, so the app knows what kind of product this is.</p>';return}
-  box.innerHTML='<p class="empty">Finding healthier options…</p>';
-  const base=scoreProduct(f,watch).total;
-  const seen=new Set([f.code]);let pool=[];
+  const tok=++swapToken,box=()=>$("swaps");
+  if(!f.code||!f.cats||!f.cats.length){swapList=[];box().innerHTML='<p class="altmsg">Alternatives need a scanned barcode.</p>';return}
+  const base=scoreProduct(f,watch).total,seen=new Set([f.code]),pool=[];
   for(const cat of f.cats.slice(-3).reverse()){
-    try{
-      const url=`https://world.openfoodfacts.org/api/v2/search?categories_tags=${encodeURIComponent(cat)}&countries_tags=en:united-kingdom&fields=${FIELDS}&page_size=50&sort_by=popularity_key`;
-      const j=await (await fetch(url)).json();
-      (j.products||[]).forEach(p=>{if(p.code&&!seen.has(p.code)){seen.add(p.code);pool.push(fromOFF(p,p.code))}});
-    }catch(e){}
+    try{const j=await (await fetch(`https://world.openfoodfacts.org/api/v2/search?categories_tags=${encodeURIComponent(cat)}&countries_tags=en:united-kingdom&fields=${FIELDS}&page_size=50&sort_by=popularity_key`)).json();
+      (j.products||[]).forEach(p=>{if(p.code&&!seen.has(p.code)){seen.add(p.code);pool.push(fromOFF(p,p.code))}})}catch(e){}
     if(tok!==swapToken)return;
-    const ok=pool.filter(p=>p.kj!=null&&p.ingredients);
-    if(ok.filter(p=>scoreProduct(p,watch).total>base).length>=5)break;
+    if(pool.filter(p=>p.kj!=null&&p.ingredients&&scoreProduct(p,watch).total>base).length>=5)break;
   }
-  if(tok!==swapToken)return;
-  let cands=pool.filter(p=>p.kj!=null&&p.ingredients).map(p=>({f:p,score:scoreProduct(p,watch).total})).filter(c=>c.score>base).sort((a,b)=>b.score-a.score).slice(0,10);
-  if(!cands.length){swapList=[];box.innerHTML=`<p class="empty">${base>=75?"This is already one of the better choices in its category.":"No healthier products of this kind with full data in the database yet."}</p>`;return}
+  if(tok!==swapToken||current!==f)return;
+  const cands=pool.filter(p=>p.kj!=null&&p.ingredients).map(p=>({f:p,score:scoreProduct(p,watch).total})).filter(c=>c.score>base).sort((a,b)=>b.score-a.score).slice(0,10);
+  if(!cands.length){swapList=[];box().innerHTML=`<p class="altmsg">${base>=75?"Great choice — this is already one of the best in its category.":"No healthier products of this kind with full data yet."}</p>`;return}
   swapList=cands;renderSwaps();
   await Promise.all(cands.map(async c=>{c.price=userPrice(c.f.code)||await getPrice(c.f.code,c.f.qty)}));
-  if(tok===swapToken)renderSwaps();
+  if(tok===swapToken&&current===f)renderSwaps();
 }
 function renderSwaps(){
   const list=swapList.slice();
-  if(swapSort==="value")list.sort((a,b)=>{const pa=a.price&&a.price.per100,pb=b.price&&b.price.per100;if(pa!=null&&pb!=null)return pa-pb;if(pa!=null)return -1;if(pb!=null)return 1;return (isOwn(b.f.brand)-isOwn(a.f.brand))||(b.score-a.score)});
-  $("swaps").innerHTML=list.map((c,i)=>{
-    const [,col]=band(c.score),f=c.f,pl=proteinLevel(f);
-    const img=f.img&&/^https:\/\//.test(f.img)?`<img src="${esc(f.img)}" alt="" loading="lazy">`:'<span class="ph"></span>';
-    const pr=c.price?`<span class="mini p">${c.price.per100!=null?gbp(c.price.per100)+"/100"+(f.drink?"ml":"g"):gbp(c.price.price)}${c.price.shop?" · "+esc(c.price.shop):""}</span>`:"";
-    return `<button type="button" class="swap" data-code="${esc(f.code)}" style="--rc:${col}">${img}<span><b>${esc(f.name)}</b><small>${esc(f.brand)}</small>${pr}${isOwn(f.brand)?'<span class="mini">Own-brand</span>':""}${pl?`<span class="mini g">${pl}</span>`:""}</span><span class="sc">${c.score}</span></button>`;
-  }).join("");
+  if(swapSort==="value")list.sort((a,b)=>{const pa=a.price&&a.price.per100,pb=b.price&&b.price.per100;if(pa!=null&&pb!=null)return pa-pb;if(pa!=null)return -1;if(pb!=null)return 1;return(isOwn(b.f.brand)-isOwn(a.f.brand))||(b.score-a.score)});
+  $("swaps").innerHTML=`<div class="alts">${list.map(c=>{const [lbl,col]=band(c.score),f=c.f,pl=proteinLevel(f);
+    const pr=c.price?`<span class="tg p">${c.price.per100!=null?gbp(c.price.per100)+"/100"+(f.drink?"ml":"g"):gbp(c.price.price)}</span>`:"";
+    return `<button type="button" class="alt" data-code="${esc(f.code)}">${imgHTML(f)}<b>${esc(f.name)}</b><small>${esc(f.brand)}</small><span class="sline" style="--c:${col}"><i></i><strong>${c.score}/100</strong>${lbl}</span><span>${pr}${isOwn(f.brand)?'<span class="tg">Own-brand</span>':""}${pl?`<span class="tg g">${pl}</span>`:""}</span></button>`}).join("")}</div>`;
 }
-$("swaps").addEventListener("click",e=>{const b=e.target.closest(".swap");if(b)lookup(b.dataset.code)});
-const setSort=m=>{swapSort=m;$("sortHealth").setAttribute("aria-pressed",m==="health");$("sortValue").setAttribute("aria-pressed",m==="value");if(swapList.length)renderSwaps()};
-$("sortHealth").onclick=()=>setSort("health");$("sortValue").onclick=()=>setSort("value");
+const setSort=m=>{swapSort=m;const h=$("sortHealth"),v=$("sortValue");if(h){h.setAttribute("aria-pressed",m==="health");v.setAttribute("aria-pressed",m==="value")}if(swapList.length)renderSwaps()};
 
 /* ---------- Install ---------- */
 let deferredInstall=null;
 const standalone=()=>matchMedia("(display-mode: standalone)").matches||navigator.standalone;
-if(!standalone())$("installBtn").classList.remove("hidden");
-addEventListener("beforeinstallprompt",e=>{e.preventDefault();deferredInstall=e;$("installBtn").classList.remove("hidden")});
-addEventListener("appinstalled",()=>{$("installBtn").classList.add("hidden");$("howto").classList.add("hidden");deferredInstall=null});
-$("installBtn").onclick=async()=>{
-  if(deferredInstall){deferredInstall.prompt();try{await deferredInstall.userChoice}catch(e){}deferredInstall=null;return}
-  $("howto").classList.toggle("hidden");
-};
-$("howtoClose").onclick=()=>$("howto").classList.add("hidden");
+if(!standalone())$("installTop").classList.remove("hidden");
+addEventListener("beforeinstallprompt",e=>{e.preventDefault();deferredInstall=e});
+addEventListener("appinstalled",()=>{$("installTop").classList.add("hidden");deferredInstall=null});
+$("installTop").onclick=()=>{showView("vProfile")};
+$("installBtn").onclick=async()=>{if(deferredInstall){deferredInstall.prompt();try{await deferredInstall.userChoice}catch(e){}deferredInstall=null;return}$("howto").classList.toggle("hidden")};
+if(/FoodScannerApp/.test(navigator.userAgent)){$("installTop").classList.add("hidden");$("apkLink").parentElement.classList.add("hidden")}
 if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(()=>{});
 
 /* ---------- Boot ---------- */
-renderWatch();renderHistory();
-if(history.length){current={f:history[0].f,example:false};fillForm(history[0].f);render(history[0].f,false);findSwaps(history[0].f)}else render(EXAMPLE,true);
+renderWatch();renderHistory();showView(history.length?"vHistory":"vScan");
+
 </script>
 </body>
 </html>
