@@ -562,9 +562,9 @@ function render(f){
   return r;
 }
 $("pBody").addEventListener("click",e=>{const b=e.target.closest(".nr>button");if(b&&!b.disabled)b.parentElement.classList.toggle("open");const a=e.target.closest(".alt");if(a)lookup(a.dataset.code)});
-function openProduct(f){current=f;render(f);$("sheet").classList.remove("closed");$("sheet").scrollTop=0;stopScan();findSwaps(f)}
+function openProduct(f){current=f;render(f);if($("sheet").classList.contains("closed"))try{window.history.pushState({p:1},"")}catch(e){}$("sheet").classList.remove("closed");$("sheet").scrollTop=0;stopScan();findSwaps(f)}
 function closeProduct(){$("sheet").classList.add("closed");if(activeView==="vScan")startScan()}
-$("closeSheet").onclick=closeProduct;
+$("closeSheet").onclick=()=>{if(window.history.state&&window.history.state.p)window.history.back();else closeProduct()};
 function editCurrent(){if(!current)return;fillForm(current);$("formTitle").textContent="Edit product";$("sheet").classList.add("closed");showView("vProfile");setTimeout(()=>$("formCard").scrollIntoView({behavior:"smooth"}),50)}
 $("editBtn").onclick=editCurrent;
 addEventListener("popstate",()=>{if(!$("sheet").classList.contains("closed"))closeProduct()});
